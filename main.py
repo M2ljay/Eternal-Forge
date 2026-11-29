@@ -21804,6 +21804,10 @@ async def _me_complete(entry: dict, selected_ids: list) -> dict:
     return out
 
 
+# Lines the game page patch has sent this run (Plugin.note_game_page).
+_GAME_PAGE_NOTES = 0
+
+
 class Plugin:
     # ---- Nexus account -----------------------------------------------------
 
@@ -36071,6 +36075,22 @@ query CollectionInstructions($slug: String!) {
         if emit_event:
             await decky.emit("backend_event", "pong")
         return info
+
+    # Steam game page diagnostics (anygame.79). The frontend's console is not
+    # captured on the TV, so the game page patch sends here, once per outcome,
+    # the one line saying whether the Mods tab and card attached and why not;
+    # it then shows in Forge's log, which Core's log bundle carries. The line
+    # is diagnostic text only (component and key names, counts): control
+    # characters are dropped, it is cut to 1500 characters, and at most
+    # 40 lines are taken per backend run.
+    async def note_game_page(self, line: str) -> dict:
+        global _GAME_PAGE_NOTES
+        if _GAME_PAGE_NOTES >= 40:
+            return {"ok": False}
+        _GAME_PAGE_NOTES += 1
+        text = "".join(ch if ch.isprintable() else " " for ch in str(line or ""))[:1500]
+        decky.logger.info(f"game page: {text}")
+        return {"ok": True}
 
     # ---- Lifecycle ---------------------------------------------------------
 

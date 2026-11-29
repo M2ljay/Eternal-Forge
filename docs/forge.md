@@ -33,7 +33,7 @@ save backups are tested by `tests/test_save_backup.py` against a fake
 The frontend parts can be switched off in the plugin's Settings, under
 **Game page**.
 
-## Mods tab and Overview card (anygame.72, screen two since anygame.77, Steam's tabbed page patched since anygame.78)
+## Mods tab and Overview card (anygame.72, screen two since anygame.77, Steam's tabbed page patched since anygame.78, beside Core 3.3.12 since anygame.79)
 
 The approved design ("Core: current vision", boards 6 and 7, and the game
 view board `GameSteam`): on every game page mods are a **Mods tab** beside
@@ -69,7 +69,7 @@ section cards. **Forge never draws anything on screen one.**
 On a ROM page (The Collector's own page) Forge registers its tab with
 `order: 25`, so Mods sits between Achievements (20) and Saves (30) as on the
 board; The Collector's built-in orders are Overview 0, Achievements 20,
-Saves 30, Media 34, Details 37, BIOS 40 (anygame.75). The Overview card registers at `order: 20`, between The Collector's RetroAchievements (10) and Save sync (30) cards (anygame.76). ROM pages are unchanged by anygame.77 and anygame.78.
+Saves 30, Media 34, Details 37, BIOS 40 (anygame.75). The Overview card registers at `order: 20`, between The Collector's RetroAchievements (10) and Save sync (30) cards (anygame.76). ROM pages are unchanged by anygame.77, anygame.78 and anygame.79.
 
 ### Why anygame.77 showed nothing on the TV
 
@@ -160,6 +160,57 @@ content keeps its place. The section list is looked for in that content:
 3. else, once the scout has finished (`SCOUT_TRIES_MS`: 0.25, 0.7, 1.5, 3 and
    6 s), the card ends the first tab.
 
+### Living with Core 3.3.12's wrapper (anygame.79)
+
+On the TV with Core 3.3.12, .78 still drew nothing on Steam game pages (the
+Core UI snapshot's tab row: Activity, Your stuff, Community, Game Info; no
+Mods). Core 3.3.12 wraps **the same** tabbed page memo for its How long to
+beat card (`coreGamePage.tsx`, `installCoreGamePage`; marker
+`Symbol.for("core.gameView.original")`). Two things follow from Forge's
+bundle loading first (about 1.3 MB against Core's 7.8 MB, and Core installs
+its game view late in its startup):
+
+1. Core finds Steam's copies by reading `memo.type`'s source, which is now
+   Forge's wrapper, so it misses them; but it always adds @decky/ui's `Tabs`
+   (the loader's global, Steam's original memo object) and wraps that one
+   **on top of** Forge's wrapper: `core>forge>steam`.
+2. Core's wrapper calls the component inside it with a **copy** of the props
+   (`{ ...props, tabs }`). React keeps Steam's props on the fiber
+   (`memoizedProps`), Forge's wrapper registered Core's copy, so the scout's
+   lookup (`tabbedPagesNear`, props as the key) never confirmed the game
+   page's tabbed page: no tab, and the card (which comes with the tab's first
+   content) never placed.
+
+Fix in Forge: the scout also finds the record **through the fiber's hooks**.
+Forge's `useRef` runs in the same fiber whichever wrapper is outside (a memo
+wrapper calls the next one directly, not as an element), so for a fiber that
+carries a tab list and whose props are not a key, `refInHooks` walks the
+hook list (`memoizedState` / `next`, at most 64) for a ref holding one of
+this load's records (`liveRecords`). `tabbedPagesNearDetailed` returns the
+records plus how each was found (`props` or `hooks`) and how many tab-list
+fibers it saw. Whichever plugin loads first now works: Forge outside (props),
+Forge inside Core (hooks). Forge also reads a memo's source through both
+wrappers' markers (`innermost`), so a tabbed page module Core wrapped first
+is still recognised. Core needs no change for Forge's tab and card; Core's
+own How long to beat card misses the copies Forge wrapped first (a one-line
+fix on Core's side: read the source through `Symbol.for("forge.tabbedPage.original")`
+as well).
+
+**Diagnostics.** `window[Symbol.for("forge.gamePage.status")]()` answers what
+the patch did: whether it is enabled, the failure budget, the memos wrapped
+and who wraps each (`wrappers`, outermost first, e.g. `core>forge>steam`),
+whether Core's class maps and game view are on `window`, the class map
+report, what the scout's last search found (`near`: records, tab-list fibers,
+`props` / `hooks` / `none`) and the last game page's outcome. About 7 s after
+a game page opens, each distinct outcome (attached, tab only, card only,
+nothing) is said once a session in the console and, through the backend
+callable `note_game_page`, in Forge's own log, which Core's log bundle
+carries: *game page: Forge game page: Mods attached on app N (tab yes, card
+yes); tabbed page found by hooks (1 of 2 tabbed page fibers); wrappers:
+core>forge>steam, forge>steam; Core game view: yes.* When nothing is placed,
+the line is the diagnostic below, now with the wrappers, the tab-list fiber
+count, how the record was found and Core's game view.
+
 ### Class maps: every copy, merged, never a hash
 
 Steam's hashed classes change with Steam builds, so Forge never names one.
@@ -175,14 +226,11 @@ Decky 4), and `resolveClassUnion` merges **every** module that carries a
 map's keys: each key holds every distinct class, and selectors are lists
 (`.a,.b`). The lookup is repeated (up to five times) while a map is missing.
 
-Core does not publish its resolved maps on `window` (3.3.11 sets only
-`window[Symbol.for("core.ui.diagnostics")]`, which holds Starfield counters
-and no classes). Forge reads `window[Symbol.for("core.ui.classMaps")]` (an
+Core 3.3.11 did not publish its resolved maps on `window`; Core 3.3.12
+does (`window[Symbol.for("core.ui.classMaps")]()`). Forge reads `window[Symbol.for("core.ui.classMaps")]` (an
 object, or a function answering one: map name to key to class, `|` between
 merged copies, as Core's `mergeMaps` writes them) first if a later Core sets
-it, and merges its own lookup in either way (`coreClassMaps`). Adding that
-global to Core is a one-line change on Core's side (its `findCoreUiMapsDetailed`
-already has the merged maps).
+it, and merges its own lookup in either way (`coreClassMaps`).
 
 The scout looks for screen two in InnerContainer, then up to three ancestors
 (`scoutScopes`), closest first.
@@ -211,6 +259,14 @@ tab*, *Mods tabbed page found from the tab row and patched (Mods from the
 next game page)*, or the .77 lines (*N below the overview panel*).
 
 ### Verified, and not yet on a TV
+
+- anygame.79, `tests/gamePageAnchor.test.mjs`: Core's wrapper outside
+  Forge's (mirroring Core 3.3.12's `wrapMemo` and props copy): the props
+  lookup finds nothing (the TV case) and the hook lookup finds Forge's
+  record; Forge outside still found by props; wrapper chains; a module Core
+  wrapped first still recognised; `refInHooks` bounded and fail-soft; the
+  diagnostic line's new fields. `tests/test_forge.py`: `note_game_page` logs
+  one printable line, capped, at most 40 a run. Not yet seen on the TV.
 
 - `tests/gamePageAnchor.test.mjs`: duplicate modules merged (the TV case:
   the page draws the second copy, which the first-copy lookup misses and the

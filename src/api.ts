@@ -3364,3 +3364,7 @@ export const forgeGhStage = callable<
   [app_id: number, game_href: string, serial: string, collector_folder: string],
   { ok: boolean; entry?: string; kind?: string; reason?: string; message?: string; error?: string; link?: string }
 >("forge_gh_stage");
+
+/** One diagnostic line from the Steam game page patch into Forge's log
+ * (anygame.79: the TV's frontend console is not captured). */
+export const noteGamePage = callable<[line: string], { ok: boolean }>("note_game_page");

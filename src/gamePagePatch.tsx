@@ -21,7 +21,7 @@
 //    renders through it; the wrapper passes everything through unchanged.
 // 2. The scout (display: none, in InnerContainer) tells the wrapper which
 //    tabbed page is this game page's: the first one in the React fibers below
-//    the scout (gamePageAnchor.tabbedPagesNear). No class names are needed for
+//    the scout (gamePageAnchor.tabbedPagesNearDetailed). No class names are needed for
 //    that. The confirmed tabbed page then renders with Forge's tab last and the
 //    card in its first tab, before the browser paints.
 // 3. The section cards are found in the first tab's content by the merged
@@ -30,6 +30,13 @@
 //    done, the card ends the first tab.
 // 4. .77's way (follow the overview panel along the learned path) stays as a
 //    second route, for a Steam build whose tabbed page is not a memo.
+// 5. anygame.79: Core 3.3.12 wraps the same memo (How long to beat) and, when
+//    it loads after Forge, sits outside Forge's wrapper handing it a COPY of
+//    Steam's props, so the props-keyed lookup in step 2 found nothing on the
+//    TV. The scout now also finds Forge's record through the fiber's hooks
+//    (gamePageAnchor.refInHooks). Each page's outcome is said once in the
+//    console and Forge's log, and window[Symbol.for("forge.gamePage.status")]()
+//    answers the current state (docs/forge.md, "Living with Core 3.3.12's wrapper").
 // Non-Steam shortcuts get the same; a page The Collector draws (a ROM) is left
 // to The Collector, which hosts Forge's tab and card through
 // window.__eternalGamePage (collectorBridge.ts).
@@ -90,7 +97,9 @@ import {
   screenTwoDiagnostic,
   showTabKey,
   shownTabId,
-  tabbedPagesNear,
+  tabbedPagesNearDetailed,
+  refInHooks,
+  wrapChain,
   unwrapMemo,
   wrapMemo,
   findInsertionChildren,
@@ -114,6 +123,7 @@ import {
 import { FailureBudget, MODS_TAB_ID, MODS_TAB_TITLE, gamePagePlacement } from "./forgeRules";
 import { collectorPageHandled } from "./collectorBridge";
 import { getForgeSetting } from "./forgeSettings";
+import { noteGamePage } from "./api";
 
 const ROUTE = "/library/app/:appid";
 const SCOUT_KEY = "forge-screen-two-scout";
@@ -281,6 +291,13 @@ interface TabbedRecord {
 // Keyed by the props object a tabbed page rendered with: React keeps it as the
 // fiber's memoizedProps, so the scout can map a fiber below it to its record.
 const tabbedRecords = new WeakMap<object, TabbedRecord>();
+// Every record this load made, so the scout can recognise Forge's useRef in a
+// fiber's hooks when the props it rendered with are not a key (anygame.79:
+// Core's wrapper outside Forge's hands Forge a copy of Steam's props).
+const liveRecords = new WeakSet<object>();
+const isLiveRecord = (value: unknown): boolean =>
+  typeof value === "object" && value !== null && liveRecords.has(value);
+const recordFromHooks = (fiber: any): TabbedRecord | undefined => refInHooks<TabbedRecord>(fiber, isLiveRecord);
 // The scout element of the game page on screen, per app id.
 const liveScouts = new Map<number, HTMLElement>();
 // Every memo Forge wrapped this session (put back on unload).
@@ -288,6 +305,8 @@ const wrappedMemos = new Set<any>();
 let deckyTabsWrapped = false;
 let componentSearches = 0;
 let lastNear = 0;
+let lastTabbedFibers = 0;
+let lastVia: "props" | "hooks" | "none" = "none";
 // Bumped whenever the scout learns something about screen two.
 let learnEpoch = 0;
 
@@ -306,6 +325,7 @@ function buildTabbedWrapper(original: (...a: any[]) => any): (...a: any[]) => an
     const ref = useRef<TabbedRecord | null>(null);
     if (ref.current === null) {
       ref.current = { app: 0, forgeActive: false, parentActive: undefined, tries: 0, added: false, tail: false };
+      liveRecords.add(ref.current);
     }
     const rec = ref.current;
     const [, force] = useReducer((n: number) => n + 1, 0);
@@ -442,8 +462,11 @@ function confirmNear(app: number): number {
   const el = liveScouts.get(app);
   const f = fiberOf(el);
   if (!f) return 0;
-  const found = tabbedPagesNear(f, (props) => tabbedRecords.get(props as object));
+  const near = tabbedPagesNearDetailed(f, (props) => tabbedRecords.get(props as object), recordFromHooks);
+  const found = near.records;
   lastNear = found.length;
+  lastTabbedFibers = near.tabbedFibers;
+  lastVia = near.via[0] ?? "none";
   const first = found[0];
   if (first && first.app !== app) {
     first.app = app;
@@ -605,7 +628,119 @@ function report(scout: ScreenTwo | undefined, scoutEl: any): ScreenTwoReport {
     scoutFibers: Boolean(fiberOf(scoutEl)),
     wrappedNear: lastNear,
     scout,
+    chains: chains(),
+    tabbedFibers: lastTabbedFibers,
+    via: lastVia,
+    coreGameView: coreGameViewVersion(),
   };
+}
+
+// ---- Diagnostics (anygame.79) ----------------------------------------------
+// window[Symbol.for("forge.gamePage.status")]() answers what the patch did on
+// the last Steam game page (attached or not, and why), and each distinct
+// outcome is said once a session in the console and in Forge's own log (the
+// TV's console is not captured; Core's log bundle carries Forge's log).
+
+const STATUS_KEY = typeof Symbol === "function" ? Symbol.for("forge.gamePage.status") : "__forgeGamePageStatus";
+
+interface PageOutcome {
+  appId: number;
+  tab: boolean;
+  card: boolean;
+  via: "props" | "hooks" | "none";
+  tabbedFibers: number;
+  wrappedNear: number;
+  line: string;
+  at: number;
+}
+let lastOutcome: PageOutcome | undefined;
+const saidOutcomes = new Set<string>();
+
+function chains(): string[] {
+  return [...wrappedMemos].map((m) => wrapChain(m).join(">"));
+}
+
+function coreGameViewVersion(): number | false {
+  try {
+    const v = (globalThis as any)[Symbol.for("core.gameView")];
+    return v && typeof v === "object" ? Number(v.version) || 0 : false;
+  } catch {
+    return false;
+  }
+}
+
+function gamePageStatus(): Record<string, unknown> {
+  const state = classState;
+  return {
+    schema: 1,
+    enabled: Boolean(getForgeSetting("gamePage")),
+    disabled: budget.disabled,
+    failures: budget.count,
+    unloaded,
+    wrapped: wrappedMemos.size,
+    wrappers: chains(),
+    deckyTabs: deckyTabsWrapped,
+    coreClassMaps: Boolean(coreClassMaps(globalThis)),
+    coreGameView: coreGameViewVersion(),
+    classMaps: state?.report ?? null,
+    activeAppId,
+    near: { records: lastNear, tabbedFibers: lastTabbedFibers, via: lastVia },
+    pathLearned: screenTwo.types.size,
+    last: lastOutcome ?? null,
+  };
+}
+
+function publishStatus(): void {
+  try {
+    (globalThis as any)[STATUS_KEY] = gamePageStatus;
+  } catch {
+    // optional
+  }
+}
+
+function unpublishStatus(): void {
+  try {
+    if ((globalThis as any)[STATUS_KEY] === gamePageStatus) delete (globalThis as any)[STATUS_KEY];
+  } catch {
+    // gone
+  }
+}
+
+/** Says `line` once a session per outcome `kind`: console and Forge's log. */
+function sayOnce(kind: string, line: string, toConsole = true): void {
+  if (saidOutcomes.has(kind)) return;
+  saidOutcomes.add(kind);
+  try {
+    if (toConsole) console.info(line);
+  } catch {
+    // logging never breaks the page
+  }
+  try {
+    void Promise.resolve(noteGamePage(line)).catch(() => undefined);
+  } catch {
+    // no backend: the console line is enough
+  }
+}
+
+/** The outcome of one game page, once its scout has finished. */
+function recordOutcome(appId: number, scout: ScreenTwo | undefined, scoutEl: any): void {
+  const tab = steamTabs.injected(appId);
+  const card = placements.has(appId);
+  let line: string;
+  let kind: string;
+  if (tab || card) {
+    kind = tab && card ? "attached" : tab ? "tab-only" : "card-only";
+    line =
+      `Forge game page: Mods attached on app ${appId} (tab ${tab ? "yes" : "no"}, card ${card ? "yes" : "no"}); ` +
+      `tabbed page found by ${lastVia} (${lastNear} of ${lastTabbedFibers} tabbed page fibers); ` +
+      `wrappers: ${chains().join(", ") || "none"}; Core game view: ${coreGameViewVersion() === false ? "no" : "yes"}.`;
+  } else {
+    kind = "nothing";
+    line = screenTwoDiagnostic(report(scout, scoutEl));
+  }
+  lastOutcome = { appId, tab, card, via: lastVia, tabbedFibers: lastTabbedFibers, wrappedNear: lastNear, line, at: Date.now() };
+  // "nothing" is already in the console (placementLog.noteNothing, with the outline).
+  sayOnce(kind, line, kind !== "nothing");
 }
 
 // The scout: an invisible element (display: none, no focus, no size) in
@@ -672,6 +807,7 @@ function ScreenTwoScout({ appId }: { appId: number }) {
               if (!steamTabs.injected(appId) && !placements.has(appId)) {
                 placementLog.noteNothing(screenTwoDiagnostic(report(last, ref.current)), last?.outline ?? []);
               }
+              recordOutcome(appId, last, ref.current);
             }, 1000)
           );
         }
@@ -696,12 +832,15 @@ function classSelectorOf(values: string[] | undefined): string {
 function confirmedRecords(app: number): TabbedRecord[] {
   const f = fiberOf(liveScouts.get(app));
   if (!f) return [];
-  return tabbedPagesNear(f, (props) => tabbedRecords.get(props as object)).filter((r) => r.app === app);
+  return tabbedPagesNearDetailed(f, (props) => tabbedRecords.get(props as object), recordFromHooks).records.filter(
+    (r) => r.app === app
+  );
 }
 
 export function registerGamePagePatch(): void {
   if (patch) return;
   unloaded = false;
+  publishStatus();
   // Steam's tabbed page component, wrapped before any game page opens (the
   // first one after Steam starts included).
   if (getForgeSetting("gamePage")) patchTabbedPages();
@@ -803,6 +942,7 @@ export function unregisterGamePagePatch(): void {
   componentSearches = 0;
   deckyTabsWrapped = false;
   liveScouts.clear();
+  unpublishStatus();
   if (!patch) return;
   try {
     routerHook.removePatch(ROUTE, patch);

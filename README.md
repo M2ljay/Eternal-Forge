@@ -438,6 +438,10 @@ Details, sources and the reasoning: [docs/forge.md](docs/forge.md).
   maps, keys and page parts were found or missing). Since anygame.78 the tab
   comes from Steam's tabbed page component itself, patched once at load, so
   it is there on every game page including the first after Steam starts.
+  Since anygame.79 it also works with Core 3.3.12, which wraps the same
+  tabbed page for its How long to beat card (whichever loads first), and
+  each game page's outcome (attached, or why not) is written once to
+  Forge's log and answered by `window[Symbol.for("forge.gamePage.status")]()`.
   Controller
   only; B from a page opened here returns to the game page. Any error leaves
   Steam's page untouched, and the patch switches itself off for the session

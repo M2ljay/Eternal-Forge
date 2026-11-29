@@ -1096,7 +1096,7 @@ export function isTabbedPageModule(mod: any): boolean {
       } catch {
         continue;
       }
-      const fn = typeof value === "function" ? value : isMemo(value) ? value.type : undefined;
+      const fn = typeof value === "function" ? innermost(value) : isMemo(value) ? innermost(value.type) : undefined;
       const src = sourceOf(fn);
       if (src.includes("TabRowTabs") && src.includes("activeTab")) return true;
     }
@@ -1186,6 +1186,73 @@ export function unwrapMemo(memo: any): boolean {
   }
 }
 
+// ---- Living with Core's wrapper (anygame.79) -------------------------------
+// Core 3.3.12 wraps the same memos (its How long to beat card), marking its
+// wrapper with Symbol.for("core.gameView.original"). Whichever plugin wraps
+// second sits outside. Core's wrapper hands the component inside it a NEW
+// props object ({ ...props, tabs }), so when Core is outside, the props Forge's
+// wrapper sees are not the props React keeps on the fiber (memoizedProps), and
+// .78's lookup by props never confirmed the game page's tabbed page: no tab, no
+// card. Forge's record is now also found through the fiber's hooks (its
+// useRef runs in the same fiber, whichever wrapper is outside).
+
+/** Core's wrapper marker (Core's coreGameView.ts CORE_WRAPPED). */
+export const CORE_WRAPPED = typeof Symbol === "function" ? Symbol.for("core.gameView.original") : "__coreOriginal";
+
+/** The component inside every known wrapper (Forge's, Core's), at most 8 deep. */
+export function innermost(fn: any): any {
+  let f = fn;
+  try {
+    for (let i = 0; i < 8 && typeof f === "function"; i++) {
+      const next = (f as any)[FORGE_WRAPPED] ?? (f as any)[CORE_WRAPPED];
+      if (typeof next !== "function" || next === f) break;
+      f = next;
+    }
+  } catch {
+    // a hostile function: stop where we are
+  }
+  return f;
+}
+
+/** Who wraps a memo, outermost first: "forge", "core", then "steam" for the
+ * component inside (or an unmarked wrapper of another plugin). */
+export function wrapChain(memo: any): string[] {
+  const out: string[] = [];
+  try {
+    let f = memo?.type;
+    for (let i = 0; i < 8 && typeof f === "function"; i++) {
+      if (typeof f[FORGE_WRAPPED] === "function") {
+        out.push("forge");
+        f = f[FORGE_WRAPPED];
+      } else if (typeof f[CORE_WRAPPED] === "function") {
+        out.push("core");
+        f = f[CORE_WRAPPED];
+      } else {
+        out.push("steam");
+        break;
+      }
+    }
+  } catch {
+    out.push("?");
+  }
+  return out;
+}
+
+/** The value of the first useRef hook in a fiber whose `current` passes
+ * `isRecord` (hooks are a linked list on memoizedState), at most `maxHooks`. */
+export function refInHooks<T>(fiber: any, isRecord: (value: unknown) => boolean, maxHooks = 64): T | undefined {
+  try {
+    let hook = fiber?.memoizedState;
+    for (let i = 0; hook && typeof hook === "object" && i < maxHooks; i++, hook = hook.next) {
+      const s = hook.memoizedState;
+      if (s && typeof s === "object" && "current" in s && isRecord(s.current)) return s.current as T;
+    }
+  } catch {
+    // hostile state: nothing here
+  }
+  return undefined;
+}
+
 /** Calls `visit` for every fiber below `start` (child and sibling links,
  * `start` itself excluded), depth first, at most `maxNodes`. Stops when
  * `visit` returns true. */
@@ -1217,16 +1284,64 @@ export function tabbedPagesNear<T>(
   levels = 3,
   maxNodes = 30000
 ): T[] {
-  const out: T[] = [];
+  return tabbedPagesNearDetailed(scoutFiber, lookup, undefined, levels, maxNodes).records;
+}
+
+export interface NearResult<T> {
+  /** The records, outermost first. */
+  records: T[];
+  /** How each record was found: by the fiber's props, or through its hooks. */
+  via: ("props" | "hooks")[];
+  /** Fibers carrying a tab list seen at the last level searched. */
+  tabbedFibers: number;
+  /** Levels above the scout's parent searched (0: its parent only). */
+  level: number;
+}
+
+/** tabbedPagesNear, plus `fromHooks` (anygame.79): a fiber that carries a tab
+ * list but whose props are not a key (Core's wrapper outside Forge's handed
+ * Forge a copy) is asked for its record through `fromHooks(fiber)`. */
+export function tabbedPagesNearDetailed<T>(
+  scoutFiber: any,
+  lookup: (props: unknown) => T | undefined,
+  fromHooks?: (fiber: any) => T | undefined,
+  levels = 3,
+  maxNodes = 30000
+): NearResult<T> {
+  const out: NearResult<T> = { records: [], via: [], tabbedFibers: 0, level: -1 };
   let anchor = scoutFiber?.return;
-  for (let i = 0; anchor && i <= levels && !out.length; i++, anchor = anchor.return) {
+  for (let i = 0; anchor && i <= levels && !out.records.length; i++, anchor = anchor.return) {
+    out.level = i;
+    out.tabbedFibers = 0;
     walkFibers(
       anchor,
       (f) => {
+        let hit = false;
         for (const props of [f.memoizedProps, f.alternate?.memoizedProps]) {
           if (!isObject(props)) continue;
           const rec = lookup(props);
-          if (rec !== undefined && !out.includes(rec)) out.push(rec);
+          if (rec === undefined) continue;
+          hit = true;
+          if (!out.records.includes(rec)) {
+            out.records.push(rec);
+            out.via.push("props");
+          }
+        }
+        const tabbed = isTabbedFiber(f) || isTabbedFiber(f.alternate);
+        if (tabbed) out.tabbedFibers++;
+        if (hit || !tabbed || !fromHooks) return;
+        for (const fiber of [f, f.alternate]) {
+          if (!fiber) continue;
+          let rec: T | undefined;
+          try {
+            rec = fromHooks(fiber);
+          } catch {
+            rec = undefined;
+          }
+          if (rec !== undefined && !out.records.includes(rec)) {
+            out.records.push(rec);
+            out.via.push("hooks");
+          }
         }
       },
       maxNodes
@@ -1309,6 +1424,13 @@ export interface ScreenTwoReport {
   /** Tabbed pages rendered through Forge's wrapper found in the scout's page. */
   wrappedNear: number;
   scout?: ScreenTwo;
+  /** anygame.79: who wraps each patched memo, outermost first ("forge>core>steam"). */
+  chains?: string[];
+  /** anygame.79: tab-list fibers seen near the scout, and how the first record was found. */
+  tabbedFibers?: number;
+  via?: "props" | "hooks" | "none";
+  /** anygame.79: Core's game view hook on window (its version), or false. */
+  coreGameView?: number | false;
 }
 
 /** Which of `CLASS_MAP_KEYS` a merged map carries. */
@@ -1339,7 +1461,11 @@ export function screenTwoDiagnostic(r: ScreenTwoReport): string {
     `Forge game page: Mods not shown, nothing drawn. Class maps: ${maps}. ` +
     `Core class maps on window: ${r.coreGlobal ? "yes" : "no"}. ` +
     `Tabbed page components patched: ${r.patched}${r.deckyTabs ? " (incl. @decky/ui Tabs)" : " (@decky/ui Tabs missing)"}. ` +
-    `Scout fibers: ${r.scoutFibers ? "yes" : "no"}; patched tabbed pages on this page: ${r.wrappedNear}. ` +
+    `Scout fibers: ${r.scoutFibers ? "yes" : "no"}; patched tabbed pages on this page: ${r.wrappedNear}` +
+    `${r.tabbedFibers !== undefined ? ` of ${r.tabbedFibers} tabbed page fiber${r.tabbedFibers === 1 ? "" : "s"}` : ""}` +
+    `${r.via ? ` (found by ${r.via})` : ""}. ` +
+    `${r.chains ? `Wrappers: ${r.chains.length ? r.chains.join(", ") : "none"}. ` : ""}` +
+    `${r.coreGameView !== undefined ? `Core game view: ${r.coreGameView === false ? "no" : `v${r.coreGameView}`}. ` : ""}` +
     `Screen two: ${page}.`
   );
 }

@@ -341,6 +341,8 @@ class FailClosedTests(BackendLockTests):
 # reads, switches off, removes, records bookkeeping, or acts outside the game.
 # A new callable fails StructuralGateTests until it is gated or listed here.
 ALLOWED_UNGATED = {
+    # Writes one diagnostic line to Forge's own log; touches no game.
+    "diagnostics": {"note_game_page"},
     "read-only": {
         "build_report", "check_docs_file", "check_experimental_coverage", "check_framework_update",
         "check_game_file", "check_plugin_masters", "check_updates", "crash_bisect_status",
@@ -470,6 +472,29 @@ class StructuralGateTests(unittest.TestCase):
         self.assertEqual(sorted(allowed & set(main._FORGE_GATED)), [])
         sizes = sum(len(v) for v in ALLOWED_UNGATED.values())
         self.assertEqual(sizes, len(allowed), "a name is listed under two reasons")
+
+
+class GamePageNoteTests(unittest.TestCase):
+    """anygame.79: the Steam game page patch's one diagnostic line reaches
+    Forge's log, as one printable line, bounded in length and in count."""
+
+    def test_line_is_logged_printable_and_capped(self):
+        with mock.patch.object(main, "_GAME_PAGE_NOTES", 0), \
+                mock.patch.object(main.decky.logger, "info") as info:
+            out = asyncio.run(main.Plugin().note_game_page("Forge game page: Mods\nattached " + "x" * 3000))
+            self.assertEqual(out, {"ok": True})
+            line = info.call_args[0][0]
+            self.assertTrue(line.startswith("game page: Forge game page: Mods attached"))
+            self.assertNotIn("\n", line)
+            self.assertLessEqual(len(line), len("game page: ") + 1500)
+
+    def test_at_most_forty_lines_a_run(self):
+        with mock.patch.object(main, "_GAME_PAGE_NOTES", 0), \
+                mock.patch.object(main.decky.logger, "info") as info:
+            for _ in range(45):
+                asyncio.run(main.Plugin().note_game_page("x"))
+            self.assertEqual(info.call_count, 40)
+            self.assertEqual(asyncio.run(main.Plugin().note_game_page("x")), {"ok": False})
 
 
 class GuardRuleTests(unittest.TestCase):

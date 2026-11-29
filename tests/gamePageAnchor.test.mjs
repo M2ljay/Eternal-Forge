@@ -55,6 +55,11 @@ import {
   screenTwoDiagnostic,
   shownTabId,
   tabbedPagesNear,
+  tabbedPagesNearDetailed,
+  refInHooks,
+  innermost,
+  wrapChain,
+  CORE_WRAPPED,
   unwrapMemo,
   walkFibers,
   wrapMemo,
@@ -953,11 +958,114 @@ test("the patch: Steam's tabbed page wrapped at load, confirmed by the scout's f
   assert.match(src, /wrapMemo\(memo, buildTabbedWrapper\)/);
   const unreg = src.slice(src.indexOf("export function unregisterGamePagePatch"));
   assert.match(unreg, /for \(const memo of wrappedMemos\) unwrapMemo\(memo\);/, "Steam's component back on unload");
-  assert.match(src, /tabbedPagesNear\(f, \(props\) => tabbedRecords\.get\(props as object\)\)/);
+  // anygame.79: by props, then through the fiber's hooks (Core's wrapper outside Forge's).
+  assert.match(src, /tabbedPagesNearDetailed\(f, \(props\) => tabbedRecords\.get\(props as object\), recordFromHooks\)/);
+  assert.match(src, /liveRecords\.add\(ref\.current\)/, "each record is recognisable in the hooks");
+  assert.match(src, /recordOutcome\(appId, last, ref\.current\)/, "every game page's outcome is recorded once the scout finishes");
+  assert.match(src, /Symbol\.for\("forge\.gamePage\.status"\)/);
   assert.match(src, /if \(!app \|\| app !== activeAppId \|\| !findTabProp\(props\)\) return undefined;/, "only the confirmed game page's tabbed page changes");
   assert.match(src, /placementLog\.noteNothing\(screenTwoDiagnostic\(report\(last, ref\.current\)\), last\?\.outline \?\? \[\]\)/);
   const wrapper = src.slice(src.indexOf("function buildTabbedWrapper"), src.indexOf("// Steam's tabbed page props with Forge's tab"));
   const hooks = (wrapper.match(/\buse(Ref|Reducer|LayoutEffect)(<[^>]*>)?\(/g) || []).map((h) => h.replace(/<.*>/, ""));
   assert.deepEqual(hooks, ["useRef(", "useReducer(", "useLayoutEffect("], "the same hooks, unconditionally, in one order");
   assert.ok(!/if \([^)]*\) \{\s*use/.test(wrapper), "no hook behind a condition");
+});
+
+
+// ---- anygame.79: Core 3.3.12 wraps the same tabbed page ----------------------
+// Core's coreGamePage.tsx wraps Steam's tabbed page memo too (its How long to
+// beat card) with the marker Symbol.for("core.gameView.original"), and hands
+// the component inside a COPY of the props ({ ...props, tabs }). Mirrors Core's
+// wrapMemo / tabbedWrapper exactly.
+
+function coreWrap(memo) {
+  const current = memo.type;
+  const original = current[CORE_WRAPPED] ?? current;
+  const wrapped = function CoreTabbedPage(props, ...rest) {
+    return original.call(this, { ...props, tabs: props.tabs.map((t, i) => (i === 0 ? { ...t, content: ["hltb", t.content] } : t)) }, ...rest);
+  };
+  wrapped[CORE_WRAPPED] = original;
+  memo.type = wrapped;
+}
+
+test("Core's marker is Symbol.for('core.gameView.original'), and innermost/wrapChain see through both wrappers", () => {
+  assert.equal(CORE_WRAPPED, Symbol.for("core.gameView.original"));
+  const { page } = tabbedModule("c");
+  const steam = page.type;
+  wrapMemo(page, (orig) => function ForgeWrap(p) { return orig(p); });
+  coreWrap(page);
+  assert.deepEqual(wrapChain(page), ["core", "forge", "steam"], "Forge first, Core on top: the TV's case");
+  assert.equal(innermost(page.type), steam);
+  const other = tabbedModule("d").page;
+  coreWrap(other);
+  wrapMemo(other, (orig) => function ForgeWrap(p) { return orig(p); });
+  assert.deepEqual(wrapChain(other), ["forge", "core", "steam"]);
+  assert.deepEqual(wrapChain({}), []);
+});
+
+test("a tabbed page module Core wrapped first is still found (its memo's source read through Core's wrapper)", () => {
+  const inner = function (e) { return e.activeTab + "TabRowTabs"; };
+  const page = { $$typeof: MEMO, type: inner };
+  coreWrap(page);
+  // Only the memo, no raw function export naming the tab row.
+  const mod = { b: page };
+  assert.equal(isTabbedPageModule(mod), true);
+  assert.deepEqual(findTabbedPageComponents([mod]), [page]);
+});
+
+// The TV's case: Forge wrapped at load, Core wrapped the same memo after it, so
+// Core's wrapper is outside. React keeps STEAM's props on the fiber; Forge's
+// wrapper saw Core's copy, so .78's props lookup found nothing.
+test("Core outside Forge: the scout still finds Forge's record, through the fiber's hooks", () => {
+  const t = fiberTree();
+  const records = new WeakMap();
+  const live = new WeakSet();
+  const { page } = tabbedModule("tv");
+  let seenProps;
+  wrapMemo(page, (orig) => function ForgeWrap(p) { seenProps = p; return orig(p); });
+  coreWrap(page);
+  page.type(t.screenTwoProps);
+  assert.notEqual(seenProps, t.screenTwoProps, "Forge got Core's copy, not the props on the fiber");
+  const rec = { app: 0 };
+  live.add(rec);
+  records.set(seenProps, rec);
+  // Hooks as React keeps them: Forge's useRef first, then Forge's reducer, then Steam's.
+  t.screenTwoFiber.memoizedState = { memoizedState: { current: rec }, next: { memoizedState: 0, next: { memoizedState: { current: null }, next: null } } };
+  const byProps = tabbedPagesNear(t.scout, (p) => records.get(p), 3);
+  assert.deepEqual(byProps, [], ".78's lookup: nothing confirmed (no tab, no card on the TV)");
+  const near = tabbedPagesNearDetailed(t.scout, (p) => records.get(p), (f) => refInHooks(f, (v) => live.has(v)), 3);
+  assert.deepEqual(near.records, [rec]);
+  assert.deepEqual(near.via, ["hooks"]);
+  assert.equal(near.tabbedFibers, 2, "screen two's tabbed page and the one inside its tab");
+  assert.equal(near.level, 0);
+  // Forge outside (Core loaded first): the props lookup still answers first, once.
+  records.set(t.screenTwoProps, rec);
+  const again = tabbedPagesNearDetailed(t.scout, (p) => records.get(p), (f) => refInHooks(f, (v) => live.has(v)), 3);
+  assert.deepEqual(again.records, [rec]);
+  assert.deepEqual(again.via, ["props"]);
+});
+
+test("refInHooks reads only refs holding a live record, bounded, and never throws", () => {
+  const rec = {};
+  const isRec = (v) => v === rec;
+  assert.equal(refInHooks({ memoizedState: { memoizedState: { current: rec }, next: null } }, isRec), rec);
+  assert.equal(refInHooks({ memoizedState: { memoizedState: { current: {} }, next: null } }, isRec), undefined);
+  assert.equal(refInHooks({ memoizedState: { count: 1 } }, isRec), undefined, "a class component's state");
+  assert.equal(refInHooks(null, isRec), undefined);
+  const loop = { memoizedState: 1 };
+  loop.next = loop;
+  assert.equal(refInHooks({ memoizedState: loop }, isRec, 10), undefined, "bounded on a cycle");
+  const hostile = { get memoizedState() { throw new Error("x"); } };
+  assert.equal(refInHooks(hostile, isRec), undefined);
+});
+
+test("the diagnostic line names the wrappers, how the tabbed page was found and Core's game view", () => {
+  const line = screenTwoDiagnostic({ maps: {}, keys: {}, coreGlobal: true, patched: 2, deckyTabs: true, scoutFibers: true, wrappedNear: 0,
+    chains: ["core>forge>steam", "forge>steam"], tabbedFibers: 1, via: "none", coreGameView: 1 });
+  assert.match(line, /patched tabbed pages on this page: 0 of 1 tabbed page fiber \(found by none\)\./);
+  assert.match(line, /Wrappers: core>forge>steam, forge>steam\./);
+  assert.match(line, /Core game view: v1\./);
+  assert.ok(!line.includes("\n"));
+  const without = screenTwoDiagnostic({ maps: {}, keys: {}, coreGlobal: false, patched: 0, deckyTabs: false, scoutFibers: false, wrappedNear: 0, coreGameView: false, chains: [] });
+  assert.match(without, /Wrappers: none\. Core game view: no\./);
 });
