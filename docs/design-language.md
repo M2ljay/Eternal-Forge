@@ -140,19 +140,48 @@ than by a separate bar. One language for "this is working" everywhere.
 
 The Mods tab and card on Steam's game page and the tile dots sit on Steam's own
 pages and use the same palette: black behind, crimson for accents and
-problems (an update, a lock, the restore offer), steel for secondary text,
-gunmetal for surfaces. The crimson update dots on library tiles are an
+anything that wants attention (an update, a lock, the restore offer), steel
+for secondary text, gunmetal for surfaces. The crimson update dots on library tiles are an
 approved design and stay crimson even though "update available" is amber
-elsewhere. Focus is a crimson edge on a lighter surface. See
+elsewhere. Focus is a lift and a crimson bar on a lighter surface. See
 [forge.md](forge.md).
 
-The game page's **Mods card** (anygame.72, Steam pages and The Collector's
-ROM pages alike; on Steam pages among Steam's section cards on screen two
-since anygame.77, never over the art or the play bar): gunmetal `#1A1D21` on black, 10 px radius, the raised
-`#2A2F36` surface and a **square** crimson edge on focus (no glow), the
-updates chip amber `#C98B4A` with black text, one status line coloured by
-tone (green OK, amber waiting, crimson problems, steel-muted hints), and a
-controller prompt (**X Mods**) - never a keyboard or mouse hint.
+**One layout on both pages (anygame.80).** The Mods tab and card look the
+same on a Steam game page and on The Collector's ROM page: both render the
+pieces in `src/ModsLook.tsx` and nothing styled by hand. Sizes are tokens in
+`forgeRules.ts` (`MODS_TEXT`, `MODS_LOOK`, `CARD_FACE`), measured from Core UI
+snapshots of a Steam game page at the TV's 1348 px viewport.
+
+| Part | Rule |
+|---|---|
+| Page | the page's own AMOLED black (and Core's stars); Forge paints no background behind the panes |
+| Pane | gunmetal `#1A1D21`, **square**, 16 x 20 px padding, 8 px between rows and between panes |
+| Heading | 18px/500 white (Steam's section heading); no accent bar |
+| Label | 12px/700 uppercase, 0.5px tracking, hint `#9AA4AE` (Steam's tab titles and LAST PLAYED) |
+| Text | 16px steel `#C9D1D9`, one line with an ellipsis; secondary lines hint |
+| Button | raised `#2A2F36`, **square**, 40 px tall, 16px steel text, one line; the primary action crimson with white text. Equal buttons sit in a grid that fits the pane |
+| Button focus | a 2 px lift, white text and a 3 px crimson left bar (the element's own inset shadow: Core UI removes outline rings and pseudo-element edges); the primary keeps its fill and only lifts, like Core's Play |
+| Chip | square, 12px/700 uppercase; *N updates* is crimson with white text |
+| Card | Core's card style (Core's How long to beat card): gunmetal, `var(--core-radius-float, 10px)` (the only rounded thing: it floats), 22 x 24 px padding, at most 440 px wide among Steam's sections; 13px/600 uppercase hint label at 0.14em, a 30px/600 white count, one 16px status line and the **X Mods** prompt. In The Collector's card slot it fills the slot (covering its 4 px padding) with 20 x 22 px padding, like the slot's own cards |
+| Card focus | the raised fill, a 2 px lift and a 3 px crimson bar along the bottom edge; never a ring |
+
+**Status colours on the game page:** everything that wants attention
+(updates waiting, a setting that is off, a crash offer, problems, the lock)
+is crimson (`CRIMSON_TEXT` as words, `CRIMSON` as a fill); everything else,
+success included (*Up to date*, *Ready · PCSX2*, *Load order OK*), is steel,
+and secondary text hint. **No green and no amber on the Mods tab or card**
+(the TV review read Core's ok green as off-palette there). `toneRole` in
+`forgeRules.ts` maps a tone to its role and `ROLE_COLOR` in `ModsLook.tsx` to
+its colour, so changing a role's colour is one line.
+
+**Nothing past the screen's edge:** the tab's root is as wide as its column
+and never wider (`min-width: 0` all the way down), a row's buttons wrap onto
+a second row instead of pushing the row out, a group of equal buttons is a
+grid that fits the pane (as many 200 px columns as fit), and a message that
+can be long (a failure, a reason something is not offered) is wrapped to at
+most three lines and shortened to one plain sentence (`plainError`): the full
+text, with its paths and codec names, is behind a **Details** button. Forge's own full-screen pages keep the
+amber rule above.
 
 ## Gamepad first
 

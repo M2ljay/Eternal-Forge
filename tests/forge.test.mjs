@@ -7,7 +7,12 @@ import test from "node:test";
 import { readFileSync, readdirSync } from "node:fs";
 
 import {
-  CARD_TEXT,
+  CARD_FACE,
+  MODS_LOOK,
+  MODS_TEXT,
+  toneRole,
+  plainError,
+  PLAIN_ERROR_MAX,
   detailLines,
   lockLineActions,
   lockModalActions,
@@ -250,12 +255,18 @@ test("mods are switched through install.ts, and the bypass is one press in the l
   assert.match(readCode("index.tsx"), /<ForgeLockSection game=\{ctx\.game\} \/>/);
 });
 
+// The Mods tab's and card's stylesheet, shared by Steam and ROM pages.
+const modsCss = () => {
+  const src = read("ModsLook.tsx");
+  const at = src.indexOf("export const MODS_CSS = `");
+  return src.slice(at, src.indexOf("`;", at));
+};
+
 test("focus styles use the palette and never glow", () => {
-  const src = read("GameModsSection.tsx");
-  const css = src.slice(src.indexOf("const CSS = `"), src.indexOf("`;", src.indexOf("const CSS = `")));
+  const css = modsCss();
   assert.match(css, /box-shadow: none !important/);
   assert.ok(!/rgba\([^)]*\)\s*0 0|0 0 \d+px/.test(css), "no glow");
-  assert.match(css, /\$\{FORGE_CRIMSON\}/);
+  assert.match(css, /\$\{CRIMSON\}/);
 });
 
 test("tile dots go through one style element that is removed on unload", () => {
@@ -442,9 +453,84 @@ const mods = (on, off) => [
   ...Array.from({ length: off }, (_, i) => ({ folder: `off${i}`, enabled: false })),
 ];
 
-test("text sizes match Steam's game-page meta text", () => {
-  for (const [k, v] of Object.entries(CARD_TEXT)) assert.ok(v >= 14 && v <= 18, `${k} ${v}px`);
-  assert.ok(CARD_TEXT.body >= 16, "body text matches Steam's meta text");
+test("Core's three text sizes, measured on Steam's game page", () => {
+  // Steam's labels (tab titles, LAST PLAYED) 12px/700 uppercase, its values
+  // 16px, its section heading 18px (TV snapshot, 1348 px viewport).
+  assert.deepEqual(MODS_TEXT, { label: 12, value: 16, heading: 18 });
+  assert.ok(MODS_TEXT.heading >= 18 && MODS_TEXT.heading <= 26);
+  // The card is Core's card style (Core's How long to beat card).
+  assert.equal(CARD_FACE.label, 13);
+  assert.equal(CARD_FACE.value, 30);
+  assert.equal(CARD_FACE.note, MODS_TEXT.value);
+  const css = modsCss();
+  assert.match(css, /font-size: \$\{MODS_TEXT\.label\}px; font-weight: 700; letter-spacing: \$\{L\.labelTrackingPx\}px; text-transform: uppercase;/);
+  assert.match(css, /\.\$\{HEADING\} \{ font-size: \$\{MODS_TEXT\.heading\}px;/);
+  assert.equal(MODS_LOOK.labelTrackingPx, 0.5);
+  // No other font size anywhere on the tab or card.
+  for (const f of ["ModsLook.tsx"]) {
+    const sizes = (readCode(f).match(/font-size: [^;]+;|fontSize: [^,}]+/g) || []).filter((x) => !/MODS_TEXT|C\.(label|value|note)/.test(x));
+    assert.deepEqual(sizes, [], `${f}: ${sizes.join(" ")}`);
+  }
+});
+
+test("one layout on both pages: Steam's tab and card and the ROM page's use ModsLook", () => {
+  const steam = readCode("GameModsSection.tsx");
+  const rom = readCode("RomMods.tsx");
+  for (const [name, src] of [["GameModsSection", steam], ["RomMods", rom]]) {
+    assert.match(src, /from "\.\/ModsLook"/, `${name} uses the shared look`);
+    assert.match(src, /<ModsRoot className="forge-tabpane">/, `${name}'s tab root`);
+    assert.match(src, /<Pane/, `${name}'s tab is in panes`);
+    assert.match(src, /<Summary /, `${name}'s tab opens with the summary`);
+    assert.match(src, /<ModsCardButton /, `${name}'s card`);
+    assert.match(src, /<CardFace/, `${name}'s card face`);
+    assert.ok(!/\bAMBER\b|\bGREEN\b/.test(src), `${name}: status colours come from ROLE_COLOR`);
+    assert.ok(!/borderRadius: "(2|3|4|6)px"|border-radius: (2|3|4|6)px/.test(src), `${name}: square`);
+  }
+  // The ROM tab draws no Decky default buttons and no crimson heading bars.
+  assert.ok(!/DialogButton/.test(rom), "every ROM button is ModsLook's Btn");
+  assert.ok(!/function Heading|width: "3px"/.test(rom), "headings are Pane titles");
+});
+
+test("square panes and buttons, the float radius only on the card, focus a lift plus crimson", () => {
+  const css = modsCss();
+  const rule = (sel) => {
+    const at = css.indexOf(sel);
+    assert.ok(at >= 0, sel);
+    return css.slice(at, css.indexOf("}\n", at));
+  };
+  assert.match(rule(".${MODS_ROOT} .${PANE}, .${MODS_ROOT} .${PANE}.gpfocuswithin {"), /background: \$\{GUNMETAL\} !important; border-radius: 0 !important;/,
+    "gunmetal even while something inside has focus (TV: Steam's light-blue focus-within band)");
+  assert.match(css, /\.Panel\.gpfocuswithin:not\(\.\$\{PANE\}\):not\(\.\$\{BTN\}\):not\(\.\$\{ROW\}\) \{ background: transparent !important; \}/);
+  assert.match(rule(".${BTN}, .${ROW} {"), /background: \$\{GUNMETAL_RAISED\} !important;[\s\S]*border-radius: 0 !important;/);
+  assert.match(rule(".${CARD} {\n"), /border-radius: \$\{FLOAT\} !important;/);
+  assert.match(read("ModsLook.tsx"), /const FLOAT = "var\(--core-radius-float, 10px\)";/);
+  const focus = rule("${FOCUS(`.${BTN}`)}, ${FOCUS(`.${ROW}`)} {");
+  assert.match(focus, /transform: translateY\(-\$\{L\.liftPx\}px\);/, "a lift");
+  assert.match(focus, /box-shadow: inset \$\{L\.accentPx\}px 0 0 \$\{CRIMSON\} !important;/, "a crimson bar");
+  assert.match(focus, /outline: none !important;/, "never a ring");
+  const card = rule("${FOCUS(`.${CARD}`)} {");
+  assert.match(card, /transform: translateY/);
+  assert.match(card, /inset 0 -\$\{L\.accentPx\}px 0 \$\{CRIMSON\}/);
+  assert.ok(!/::after|::before/.test(css), "no pseudo-element edges (Core UI removes them on focus)");
+  assert.ok(!/outline: \d/.test(css), "no outline ring");
+  // In The Collector's slot the card covers the slot's padding, so focus fills it.
+  assert.match(rule(".romm-ext-card .${CARD} {"), /margin: -\$\{C\.slotInsetPx\}px;/);
+  assert.equal(CARD_FACE.slotInsetPx, 4);
+});
+
+test("status colours: crimson for attention, steel and hint otherwise (no green, no amber)", () => {
+  assert.equal(toneRole("warn"), "attention", "updates waiting, a setting off");
+  assert.equal(toneRole("error"), "attention");
+  assert.equal(toneRole("amber"), "attention", "no amber on the game page");
+  assert.equal(toneRole("crimson"), "attention");
+  assert.equal(toneRole("ok"), "success");
+  assert.equal(toneRole("steel"), "neutral");
+  assert.equal(toneRole("hint"), "hint");
+  const look = read("ModsLook.tsx");
+  assert.match(look, /attention: CRIMSON_TEXT,\s*success: STEEL,\s*neutral: STEEL,\s*hint: STEEL_MUTED,/);
+  assert.ok(!/\bGREEN\b|\bAMBER\b/.test(readCode("ModsLook.tsx")));
+  assert.match(look, /forge-chip-attention \{ background: \$\{CRIMSON\}; color: \$\{WHITE\}; \}/, "the updates chip is crimson");
+  assert.match(look, /<Chip text=\{text\} role="attention" \/>/);
 });
 
 test("X on the Steam card: Steam's Mods tab, Set up for a game that is not set up, else the tab in a modal", () => {
@@ -454,7 +540,8 @@ test("X on the Steam card: Steam's Mods tab, Set up for a game that is not set u
   assert.equal(cardPress({ mode: "setup", steamTab: true }), "setup");
   assert.equal(cardPress({ mode: "setup", steamTab: false }), "setup");
   const src = readCode("GameModsSection.tsx");
-  assert.match(src, /onSecondaryButton=\{openTab\}/, "X opens the Mods tab");
+  assert.match(src, /<ModsCardButton onOpen=\{openTab\}/, "X opens the Mods tab");
+  assert.match(read("ModsLook.tsx"), /onClick=\{onOpen\} onSecondaryButton=\{onOpen\}/);
   assert.match(src, /if \(press === "setup"\) return openSetup\(\);/);
   assert.match(src, /<ModsCard appId=\{appId\} view="tab" \/>/, "the modal is a live copy of the tab");
   assert.ok(!/view: "row"|ROW_HEIGHT|compactButtons|rowPress/.test(src), "the old row is gone");
@@ -471,8 +558,7 @@ test("expanded: details are one line each, OptiScaler and Load order live there"
   assert.equal(lockSummary({ products: ["Ricochet"] }), "Ricochet: installing or switching mods on is off");
   // No paragraph on the page: every text span is one line with an ellipsis.
   const src = read("GameModsSection.tsx");
-  const css = src.slice(src.indexOf("const CSS = `"), src.indexOf("`;", src.indexOf("const CSS = `")));
-  assert.match(css, /\.\$\{TEXT\} \{ white-space: nowrap; overflow: hidden; text-overflow: ellipsis;/);
+  assert.match(modsCss(), /\.\$\{TEXT\} \{ white-space: nowrap; overflow: hidden; text-overflow: ellipsis;/);
   assert.ok(!/flexWrap: "wrap"/.test(src), "rows never wrap");
   assert.ok(!/lockBody\(ac\)/.test(src.slice(0, src.indexOf("function LockWhyModal("))), "the long lock text is only in the modal");
 });
@@ -521,17 +607,21 @@ test("placement: tab in Steam's tab row, card among its section cards; nothing a
   assert.equal(MODS_TAB_ID, "forge-mods");
 });
 
-test("the Steam card is styled like Steam's section cards under Core", () => {
-  const src = read("GameModsSection.tsx");
-  const css = src.slice(src.indexOf("const CSS = `"), src.indexOf("`;", src.indexOf("const CSS = `")));
-  const ov = css.slice(css.indexOf(".${OV_MAIN} {"), css.indexOf(".${OV_LABEL}"));
-  assert.match(ov, /background: \$\{FORGE_GUNMETAL\} !important;/);
-  assert.match(ov, /border-radius: 10px !important;/);
-  assert.match(ov, /color: \$\{FORGE_STEEL\} !important;/);
-  assert.match(ov, /box-shadow: none !important;/);
-  assert.match(ov, /border: 2px solid \$\{FORGE_CRIMSON\}/, "a crimson focus edge");
-  assert.ok(!/0 0 \d+px|blur\(/.test(ov), "no glow");
-  assert.match(src, /background: AMBER,\s*color: BLACK,/, "amber chip with black text");
+test("the card is Core's card style, the same face on Steam and ROM pages", () => {
+  const css = modsCss();
+  const at = css.indexOf(".${CARD} {\n");
+  const card = css.slice(at, css.indexOf("}\n", at));
+  assert.match(card, /background: \$\{GUNMETAL\} !important;/);
+  assert.match(card, /color: \$\{STEEL\} !important;/);
+  assert.match(card, /box-shadow: none !important;/);
+  assert.match(card, /padding: \$\{C\.padYPx\}px \$\{C\.padXPx\}px !important;/);
+  assert.match(card, /width: min\(\$\{C\.maxWidthPx\}px, 100%\) !important;/, "as wide as Core's How long to beat card");
+  assert.ok(!/0 0 \d+px|blur\(/.test(card), "no glow");
+  assert.match(css, /forge-card-label \{ font-size: \$\{C\.label\}px; font-weight: 600; letter-spacing: \$\{C\.labelTrackingEm\}em; text-transform: uppercase; color: \$\{STEEL_MUTED\}; \}/);
+  assert.match(css, /forge-card-value \{ font-size: \$\{C\.value\}px; font-weight: 600; color: \$\{WHITE\};/);
+  assert.equal(CARD_FACE.padYPx, 22);
+  assert.equal(CARD_FACE.padXPx, 24);
+  assert.equal(CARD_FACE.maxWidthPx, 440);
   assert.equal(FORGE_GUNMETAL, "#1A1D21");
   assert.equal(FORGE_STEEL, "#C9D1D9");
   assert.equal(FORGE_CRIMSON, "#D7263D");
@@ -561,4 +651,38 @@ test("the status line: load order OK, problems, lock, offer, setup", () => {
   assert.deepEqual(locked.status, { text: "Locked · Ricochet", tone: "error" });
   assert.equal(locked.updates, 0, "no update chip on a locked game");
   assert.equal(cardSummary({ ...base, mode: "setup" }).status.tone, "hint");
+});
+
+// ---- TV review of anygame.80: widths, grids and long errors -------------------
+
+test("nothing on the tab can grow past the screen: width-bound root, wrapping actions, button grids", () => {
+  const css = modsCss();
+  assert.match(css, /\.\$\{MODS_ROOT\} \{[^\n]*width: 100%; max-width: 100%; min-width: 0; overflow-x: clip;/);
+  assert.match(css, /\.\$\{MODS_ROOT\} \* \{ min-width: 0; box-sizing: border-box; \}/);
+  assert.match(css, /\.\$\{GRID\} \{ display: grid; grid-template-columns: repeat\(auto-fit, minmax\(\$\{L\.gridMinPx\}px, 1fr\)\);/);
+  assert.match(css, /\.\$\{ACTIONS\} \{ display: flex; flex-wrap: wrap;[^\n]*max-width: 60%;/);
+  assert.match(css, /\.\$\{WRAP\} \{ white-space: normal; overflow-wrap: anywhere;/);
+  assert.ok(MODS_LOOK.gridMinPx * 4 + MODS_LOOK.gapPx * 3 <= 1273 - 2 * MODS_LOOK.panePadXPx, "four buttons across the TV's pane");
+  const rom = readCode("RomMods.tsx");
+  assert.ok(!/flexWrap: "wrap"/.test(rom), "the ROM tab's buttons are in grids");
+  assert.match(rom, /<ButtonRow>\s*\{links\.map/, "links are a grid too");
+  assert.ok(!/line\(`\$\{t\.label\}: \$\{failure/.test(rom), "a failure is never a raw one-liner");
+  assert.match(rom, /<StatusText key=\{o\.label\} text=/, "Not offered reasons are plain sentences");
+  assert.match(rom, /color=\{setting\.state === "off" \? ATTENTION : STEEL_MUTED\}/, "only an off setting wants attention");
+  const look = read("ModsLook.tsx");
+  assert.match(look, /<StatusText text=\{status\.text\} color=\{ROLE_COLOR\[status\.role\]\} \/>/, "the summary's status line");
+  assert.match(look, /\{plainError\(status\.text\)\.text\}/, "the card shows the plain sentence only");
+});
+
+test("long errors become one plain sentence, the rest behind Details", () => {
+  assert.deepEqual(plainError("Install the game to add mods"), { text: "Install the game to add mods" });
+  const chd = "PCSX2 game file: the image could not be decoded: unsupported CHD codec b'cdzs' in C:\\Roms\\x.chd";
+  assert.deepEqual(plainError(chd), { text: "PCSX2 game file: the image could not be decoded.", detail: chd });
+  assert.deepEqual(plainError("Errno 2: no such file"), { text: "Something went wrong.", detail: "Errno 2: no such file" });
+  const long = "word ".repeat(60).trim();
+  const p = plainError(long);
+  assert.ok(p.text.length <= PLAIN_ERROR_MAX + 1, p.text);
+  assert.equal(p.detail, long);
+  assert.deepEqual(plainError(""), { text: "" });
+  assert.deepEqual(plainError(undefined), { text: "" });
 });

@@ -8,7 +8,7 @@
 // the user's own files in Downloads. Installing goes through The Collector's
 // preview and install (collectorBridge.runRomInstall); Forge remembers what
 // it installed (py_modules/rom_mods.py) for the card and for updates.
-import { ButtonItem, ConfirmModal, DialogButton, Focusable, ModalRoot, Navigation, TextField, showModal } from "@decky/ui";
+import { ButtonItem, ConfirmModal, Focusable, ModalRoot, Navigation, TextField, showModal } from "@decky/ui";
 import { toaster } from "@decky/api";
 import { Component, ErrorInfo, ReactNode, useEffect, useRef, useState } from "react";
 
@@ -73,10 +73,10 @@ import {
   runRomRemove,
   targetsFor,
 } from "./collectorBridge";
-import { CARD_TEXT, FORGE_CRIMSON, FORGE_GUNMETAL, FORGE_STEEL, MODS_TAB_TITLE } from "./forgeRules";
+import { FORGE_STEEL, MODS_TAB_TITLE, toneRole } from "./forgeRules";
 import { fmtBytes } from "./gamebanana";
-import { Prompt, UpdatesChip } from "./GameModsSection";
-import { AMBER, CRIMSON_TEXT, GREEN, STEEL_MUTED, WHITE } from "./palette";
+import { Btn, ButtonRow, CardFace, ItemLine, Line, ModsCardButton, ModsRoot, Note, Pane, ROLE_COLOR, StatusText, Summary, TEXT } from "./ModsLook";
+import { CRIMSON_TEXT, STEEL_MUTED, WHITE } from "./palette";
 
 const win = (): any => globalThis as any;
 const bridge = (): CollectorModsApi | undefined => readCollectorMods(win());
@@ -201,11 +201,13 @@ class RomBoundary extends Component<{ children: ReactNode }, { failed: boolean }
   }
 }
 
-const TONE: Record<string, string> = { ok: GREEN, warn: AMBER, error: CRIMSON_TEXT, hint: STEEL_MUTED };
+const ATTENTION = ROLE_COLOR.attention;
+const SUCCESS = ROLE_COLOR.success;
 
+/** One line of text, cut with an ellipsis (ModsLook's TEXT). */
 function line(text: ReactNode, color: string = FORGE_STEEL) {
   return (
-    <div style={{ color, fontSize: `${CARD_TEXT.body}px`, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+    <div className={TEXT} style={{ color }}>
       {text}
     </div>
   );
@@ -330,15 +332,15 @@ function confirmPreview(p: ModPreview, entry: string): Promise<boolean> {
         {p.destination && <div style={{ color: STEEL_MUTED }}>Into {p.destination}</div>}
         {p.stripped_folder && <div style={{ color: STEEL_MUTED }}>Its top folder {p.stripped_folder} is the game's own, so its contents go straight in.</div>}
         {(p.replace_count ?? 0) > 0 ? (
-          <div style={{ color: AMBER }}>
+          <div style={{ color: ATTENTION }}>
             Replaces {p.replace_count} existing file{p.replace_count === 1 ? "" : "s"}; they are moved to The Collector's backup
             folder first{p.backup_root ? ` (${p.backup_root})` : ""}.
           </div>
         ) : (
-          <div style={{ color: GREEN }}>Replaces nothing.</div>
+          <div style={{ color: SUCCESS }}>Replaces nothing.</div>
         )}
         {writes.slice(0, 8).map((w) => (
-          <div key={w.path} style={{ color: w.replaces ? AMBER : FORGE_STEEL, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+          <div key={w.path} style={{ color: w.replaces ? ATTENTION : FORGE_STEEL, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
             {w.replaces ? "replaces " : ""}
             {w.path}
           </div>
@@ -816,13 +818,13 @@ function openLink(l: LinkOut): void {
 function Links({ links }: { links?: LinkOut[] }) {
   if (!links?.length) return null;
   return (
-    <Focusable flow-children="row" style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+    <ButtonRow>
       {links.map((l) => (
-        <DialogButton key={l.url} onClick={() => openLink(l)} style={{ width: "auto", flex: "0 0 auto" }}>
+        <Btn key={l.url} onClick={() => openLink(l)}>
           {l.label}
-        </DialogButton>
+        </Btn>
       ))}
-    </Focusable>
+    </ButtonRow>
   );
 }
 
@@ -936,15 +938,6 @@ async function cheatFromDownloads(ctx: RomPageContext, target: ModTarget): Promi
 
 // ---- The tab ----------------------------------------------------------------------
 
-function Heading({ children }: { children: ReactNode }) {
-  return (
-    <div style={{ display: "flex", alignItems: "center", gap: "8px", marginTop: "6px" }}>
-      <span style={{ width: "3px", height: "18px", background: FORGE_CRIMSON }} />
-      <span style={{ fontSize: `${CARD_TEXT.title}px`, fontWeight: 700, color: WHITE }}>{children}</span>
-    </div>
-  );
-}
-
 function RomModsTab({ ctx }: { ctx: RomPageContext }) {
   const st = useRom(ctx.appId, ctx.romId, true);
   const b = bridge();
@@ -1048,23 +1041,20 @@ function RomModsTab({ ctx }: { ctx: RomPageContext }) {
   /** The emulator switch a group needs (Load Custom Textures, Enable Cheats). */
   const SettingLine = ({ targetId, setting, cheats }: { targetId: string; setting?: ModSettingLike | null; cheats: boolean }) => {
     if (!setting) return null;
-    if (setting.state === "on") return line(`${setting.label}: on`, GREEN);
+    if (setting.state === "on") return line(`${setting.label}: on`, SUCCESS);
     return (
-      <Focusable flow-children="row" style={{ display: "flex", gap: "8px", alignItems: "center" }}>
-        <div style={{ flex: "1 1 auto", minWidth: 0 }}>
-          {line(
-            setting.state === "off" ? `${setting.label} is off: these won't load until it is on.` : `${setting.label}: can't be read`,
-            AMBER
-          )}
-        </div>
+      <Line
+        text={setting.state === "off" ? `${setting.label} is off: these won't load until it is on.` : `${setting.label}: can't be read`}
+        color={setting.state === "off" ? ATTENTION : STEEL_MUTED}
+      >
         {setting.state === "off" && setting.can_enable && b?.enableSetting ? (
-          <DialogButton disabled={busy} onClick={() => enableSetting(targetId, setting, cheats)} style={{ width: "auto", flex: "0 0 auto" }}>
+          <Btn disabled={busy} onClick={() => enableSetting(targetId, setting, cheats)}>
             Turn on
-          </DialogButton>
+          </Btn>
         ) : (
-          setting.state === "off" && <span style={{ color: STEEL_MUTED, fontSize: `${CARD_TEXT.hint}px` }}>turn it on in the emulator</span>
+          setting.state === "off" && <span style={{ color: STEEL_MUTED, flex: "0 0 auto" }}>turn it on in the emulator</span>
         )}
-      </Focusable>
+      </Line>
     );
   };
 
@@ -1087,14 +1077,14 @@ function RomModsTab({ ctx }: { ctx: RomPageContext }) {
       const ans = st.builtins?.[t.target_id];
       if (!ans) continue;
       if (!isOk(ans)) {
-        if (group === "cheats") rows.push(<div key={`${t.target_id}-err`}>{line(`${t.label}: ${failure(ans).message}`, STEEL_MUTED)}</div>);
+        if (group === "cheats") rows.push(<StatusText key={`${t.target_id}-err`} text={`${t.label}: ${failure(ans).message}`} color={STEEL_MUTED} title={t.label} />);
         continue;
       }
       const list = ans as BuiltinsList;
       const entries = list.entries.filter((e) => builtinGroup(list.target_id, e) === group);
       if (!entries.length) continue;
       rows.push(
-        <div key={`${t.target_id}-h`} style={{ color: STEEL_MUTED, fontSize: `${CARD_TEXT.hint}px` }}>
+        <div key={`${t.target_id}-h`} className={TEXT} style={{ color: STEEL_MUTED }}>
           {t.label}
           {list.editable ? "" : ` · read-only: ${list.reason ?? ""}`}
         </div>
@@ -1102,20 +1092,20 @@ function RomModsTab({ ctx }: { ctx: RomPageContext }) {
       for (const e of entries) {
         const block = toggleBlock(list, e);
         rows.push(
-          <Focusable key={`${t.target_id}/${e.entry_id}`} flow-children="row" style={{ display: "flex", gap: "8px", alignItems: "center", minHeight: "40px" }}>
-            <div style={{ flex: "1 1 auto", minWidth: 0 }}>
-              {line(e.name, WHITE)}
-              {(e.description || e.notes.length > 0) && line([e.description, ...e.notes].filter(Boolean).join(" · "), STEEL_MUTED)}
-              {block && line(block, STEEL_MUTED)}
-            </div>
-            <DialogButton
+          <ItemLine
+            key={`${t.target_id}/${e.entry_id}`}
+            name={e.name}
+            meta={[e.description, ...e.notes, block].filter(Boolean).join(" · ") || undefined}
+          >
+            <Btn
+              primary={e.enabled}
               disabled={busy || Boolean(block) || !b?.setBuiltin}
               onClick={() => toggle(list, e)}
-              style={{ width: "auto", minWidth: "72px", flex: "0 0 auto", color: e.enabled ? WHITE : FORGE_STEEL, background: e.enabled ? FORGE_CRIMSON : undefined }}
+              style={{ minWidth: "72px" }}
             >
               {e.enabled ? "On" : "Off"}
-            </DialogButton>
-          </Focusable>
+            </Btn>
+          </ItemLine>
         );
       }
       if (group === "cheats" || list.target_id === "patches") {
@@ -1199,29 +1189,28 @@ function RomModsTab({ ctx }: { ctx: RomPageContext }) {
   const recordRow = (rec: RomModRecord) => {
     const u = st.updates[rec.id];
     return (
-      <Focusable key={rec.id} flow-children="row" style={{ display: "flex", gap: "8px", alignItems: "center", minHeight: "40px" }}>
-        <div style={{ flex: "1 1 auto", minWidth: 0 }}>
-          {line(rec.name, WHITE)}
-          {line([sourceName(rec.source), rec.target_label, rec.version && `v${rec.version}`].filter(Boolean).join(" · "), STEEL_MUTED)}
-        </div>
+      <ItemLine
+        key={rec.id}
+        name={rec.name}
+        meta={[sourceName(rec.source), rec.target_label, rec.version && `v${rec.version}`].filter(Boolean).join(" · ")}
+      >
         {u && (rec.source === "gamebanana" || rec.source === "nexus") && (
-          <DialogButton disabled={busy} onClick={() => update(rec, u)} style={{ width: "auto", flex: "0 0 auto" }}>
+          <Btn primary disabled={busy} onClick={() => update(rec, u)}>
             Update{u.current ? ` to ${u.current}` : ""}
-          </DialogButton>
+          </Btn>
         )}
-        <DialogButton disabled={busy || !b?.remove} onClick={() => remove(rec)} style={{ width: "auto", flex: "0 0 auto" }}>
+        <Btn disabled={busy || !b?.remove} onClick={() => remove(rec)}>
           Remove
-        </DialogButton>
-      </Focusable>
+        </Btn>
+      </ItemLine>
     );
   };
   const otherRow = (o: { target: ModTarget; name: string }) => (
-    <Focusable key={`${o.target.target_id}/${o.name}`} flow-children="row" style={{ display: "flex", gap: "8px", alignItems: "center", minHeight: "36px" }}>
-      <div style={{ flex: "1 1 auto", minWidth: 0 }}>{line(`${o.name} · ${o.target.label}`, FORGE_STEEL)}</div>
-      <DialogButton disabled={busy || !b?.remove} onClick={() => removeOther(o.target, o.name)} style={{ width: "auto", flex: "0 0 auto" }}>
+    <Line key={`${o.target.target_id}/${o.name}`} text={`${o.name} · ${o.target.label}`}>
+      <Btn disabled={busy || !b?.remove} onClick={() => removeOther(o.target, o.name)}>
         Remove
-      </DialogButton>
-    </Focusable>
+      </Btn>
+    </Line>
   );
 
   const cheatRows = builtinRows("cheats");
@@ -1231,94 +1220,100 @@ function RomModsTab({ ctx }: { ctx: RomPageContext }) {
   const modOthers = othersIn(groups.mods);
   const cheatOthers = othersIn(groups.cheatFiles);
 
+  const showCheats = groups.cheatFiles.length > 0 || cheatRows.length > 0 || Boolean(CHEAT_LINKS[emulator]);
+  const status = { text: summary.status.text, role: toneRole(summary.status.tone) };
+  // The same layout as the Steam page's tab (GameModsSection.tsx): the summary
+  // pane, then one square gunmetal pane per group, on the page's black.
   return (
-    <Focusable flow-children="column" style={{ display: "flex", flexDirection: "column", gap: "8px", padding: "8px 2px" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-        <span style={{ color: FORGE_STEEL }}>{summary.counts}</span>
-        <UpdatesChip n={summary.updates} />
-        <span style={{ flex: "1 1 auto" }} />
-        {ctx.platformName && <span style={{ color: STEEL_MUTED, fontSize: `${CARD_TEXT.hint}px` }}>{ctx.platformName}</span>}
-      </div>
-      {line(summary.status.text, TONE[summary.status.tone])}
+    <ModsRoot className="forge-tabpane">
+      <Pane>
+        <Summary counts={summary.counts} updates={summary.updates} aside={ctx.platformName} status={status} />
+      </Pane>
 
-      <Heading>Mods</Heading>
-      {groups.mods.length > 0 && line(`Folders: ${groups.mods.map((t) => t.label).join(", ")}`, STEEL_MUTED)}
-      {groups.mods.map((t) => (
-        <SettingLine key={`${t.target_id}-set`} targetId={t.target_id} setting={t.setting} cheats={false} />
-      ))}
-      <Focusable flow-children="row" style={{ display: "flex", gap: "8px" }}>
-        <DialogButton disabled={!canMods || busy} onClick={() => void run(() => fromGameBanana(ctx))} style={{ flex: "1 1 0" }}>
-          GameBanana
-        </DialogButton>
-        <DialogButton disabled={!canMods || busy} onClick={() => void run(() => fromNexus(ctx))} style={{ flex: "1 1 0" }}>
-          Nexus Mods
-        </DialogButton>
-        <DialogButton disabled={!canMods || busy} onClick={() => void run(() => fromDownloads(ctx))} style={{ flex: "1 1 0" }}>
-          My Downloads
-        </DialogButton>
-        {b?.openFolder && groups.mods.length > 0 && (
-          <DialogButton
-            disabled={busy}
-            onClick={() =>
-              void run(async () => {
-                const t = groups.mods.length === 1 ? groups.mods[0] : await choose("Open which folder?", groups.mods.map((x) => ({ label: x.label, value: x })));
-                if (t) await b.openFolder!(ctx.appId, t.target_id);
-              })
-            }
-            style={{ flex: "1 1 0" }}
-          >
-            Open folder
-          </DialogButton>
-        )}
-      </Focusable>
-      {canMods && <Links links={MOD_LINKS[emulator]} />}
-      {modRecords.length === 0 && canMods && line("No mods installed by Forge yet.", STEEL_MUTED)}
-      {modRecords.map(recordRow)}
-      {modOthers.length > 0 && line("Other files in the mod folders", WHITE)}
-      {modOthers.map(otherRow)}
+      <Pane title="Mods">
+        {groups.mods.length > 0 && line(`Folders: ${groups.mods.map((t) => t.label).join(", ")}`, STEEL_MUTED)}
+        {groups.mods.map((t) => (
+          <SettingLine key={`${t.target_id}-set`} targetId={t.target_id} setting={t.setting} cheats={false} />
+        ))}
+        <ButtonRow>
+          <Btn fill disabled={!canMods || busy} onClick={() => void run(() => fromGameBanana(ctx))}>
+            GameBanana
+          </Btn>
+          <Btn fill disabled={!canMods || busy} onClick={() => void run(() => fromNexus(ctx))}>
+            Nexus Mods
+          </Btn>
+          <Btn fill disabled={!canMods || busy} onClick={() => void run(() => fromDownloads(ctx))}>
+            My Downloads
+          </Btn>
+          {b?.openFolder && groups.mods.length > 0 && (
+            <Btn
+              fill
+              disabled={busy}
+              onClick={() =>
+                void run(async () => {
+                  const t = groups.mods.length === 1 ? groups.mods[0] : await choose("Open which folder?", groups.mods.map((x) => ({ label: x.label, value: x })));
+                  if (t) await b.openFolder!(ctx.appId, t.target_id);
+                })
+              }
+            >
+              Open folder
+            </Btn>
+          )}
+        </ButtonRow>
+        {canMods && <Links links={MOD_LINKS[emulator]} />}
+        {modRecords.length === 0 && canMods && line("No mods installed by Forge yet.", STEEL_MUTED)}
+        {modRecords.map(recordRow)}
+        {modOthers.length > 0 && line("Other files in the mod folders", WHITE)}
+        {modOthers.map(otherRow)}
+      </Pane>
 
-      {(groups.cheatFiles.length > 0 || cheatRows.length > 0 || CHEAT_LINKS[emulator]) && <Heading>Cheats</Heading>}
-      {(groups.cheatFiles.length > 0 || cheatRows.length > 0) && line(warning, AMBER)}
-      {groups.cheatFiles.map((t) => (
-        <Focusable key={t.target_id} flow-children="column" style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-          {line(`${t.label}${t.file_name ? ` · saved as ${t.file_name}` : ""}`, STEEL_MUTED)}
-          <Focusable flow-children="row" style={{ display: "flex", gap: "8px" }}>
-            {fetchable && (
-              <DialogButton disabled={!can || busy} onClick={() => void run(() => findCheats(ctx, emulator, gameId, t))} style={{ flex: "1 1 0" }}>
-                {emulator === "azahar" ? "Find cheats (CTRPF)" : "Find cheats (libretro)"}
-              </DialogButton>
-            )}
-            {emulator === "pcsx2" && gh?.available && gh.enabled && (
-              <DialogButton disabled={!can || busy} onClick={() => void run(() => fromGameHacking(ctx, gameId, t))} style={{ flex: "1 1 0" }}>
-                Find cheats (GameHacking.org)
-              </DialogButton>
-            )}
-            <DialogButton disabled={!can || busy} onClick={() => void run(() => cheatFromDownloads(ctx, t))} style={{ flex: "1 1 0" }}>
-              Cheat file from Downloads
-            </DialogButton>
-          </Focusable>
-          {emulator === "pcsx2" && gh?.available && gh.enabled && line("Cheats from GameHacking.org (fetched only when you press Find).", STEEL_MUTED)}
-          <SettingLine targetId={t.target_id} setting={t.setting} cheats />
-        </Focusable>
-      ))}
-      <Links links={CHEAT_LINKS[emulator]} />
-      {cheatRecords.map(recordRow)}
-      {cheatOthers.map(otherRow)}
-      {cheatRows}
+      {showCheats && (
+        <Pane title="Cheats">
+          {(groups.cheatFiles.length > 0 || cheatRows.length > 0) && <Note color={ATTENTION}>{warning}</Note>}
+          {groups.cheatFiles.map((t) => (
+            <Focusable key={t.target_id} flow-children="column" style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+              {line(`${t.label}${t.file_name ? ` · saved as ${t.file_name}` : ""}`, STEEL_MUTED)}
+              <ButtonRow>
+                {fetchable && (
+                  <Btn fill disabled={!can || busy} onClick={() => void run(() => findCheats(ctx, emulator, gameId, t))}>
+                    {emulator === "azahar" ? "Find cheats (CTRPF)" : "Find cheats (libretro)"}
+                  </Btn>
+                )}
+                {emulator === "pcsx2" && gh?.available && gh.enabled && (
+                  <Btn fill disabled={!can || busy} onClick={() => void run(() => fromGameHacking(ctx, gameId, t))}>
+                    Find cheats (GameHacking.org)
+                  </Btn>
+                )}
+                <Btn fill disabled={!can || busy} onClick={() => void run(() => cheatFromDownloads(ctx, t))}>
+                  Cheat file from Downloads
+                </Btn>
+              </ButtonRow>
+              {emulator === "pcsx2" && gh?.available && gh.enabled && line("Cheats from GameHacking.org (fetched only when you press Find).", STEEL_MUTED)}
+              <SettingLine targetId={t.target_id} setting={t.setting} cheats />
+            </Focusable>
+          ))}
+          <Links links={CHEAT_LINKS[emulator]} />
+          {cheatRecords.map(recordRow)}
+          {cheatOthers.map(otherRow)}
+          {cheatRows}
+        </Pane>
+      )}
 
-      {patchRows.length > 0 && <Heading>Built-in patches</Heading>}
-      {patchRows}
+      {patchRows.length > 0 && <Pane title="Built-in patches">{patchRows}</Pane>}
 
-      {omitted.length > 0 && <Heading>Not offered</Heading>}
-      {omitted.map((o) => (
-        <div key={o.label}>{line(`${o.label}: ${o.reason}`, STEEL_MUTED)}</div>
-      ))}
+      {omitted.length > 0 && (
+        <Pane title="Not offered">
+          {omitted.map((o) => (
+            <StatusText key={o.label} text={`${o.label}: ${o.reason}`} color={STEEL_MUTED} title={o.label} />
+          ))}
+        </Pane>
+      )}
 
-      <div style={{ color: STEEL_MUTED, fontSize: `${CARD_TEXT.hint}px` }}>
+      <Note>
         Installs and switches go through The Collector: you see its preview first, and anything replaced, removed or edited is
         backed up in its backup folder.
-      </div>
-    </Focusable>
+      </Note>
+    </ModsRoot>
   );
 }
 
@@ -1357,37 +1352,20 @@ function RomModsCard({ ctx }: { ctx: RomPageContext }) {
     }
     showModal(<RomTabModal ctx={ctx} />);
   };
+  const total = summary.active + summary.patches + summary.cheats;
+  // Core's card style, the same face as the Steam page's card (one focus stop;
+  // A or X opens the Mods tab). It fills The Collector's card slot.
   return (
-    <DialogButton
-      onClick={open}
-      onSecondaryButton={open}
-      onSecondaryActionDescription={MODS_TAB_TITLE}
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "stretch",
-        gap: "6px",
-        padding: "12px 16px",
-        textAlign: "left",
-        background: FORGE_GUNMETAL,
-        borderRadius: "10px",
-        color: FORGE_STEEL,
-        border: "none",
-        boxShadow: "none",
-        outlineColor: FORGE_CRIMSON,
-      }}
-    >
-      <span style={{ display: "flex", alignItems: "center", gap: "12px", minWidth: 0 }}>
-        <span style={{ fontSize: `${CARD_TEXT.title}px`, fontWeight: 700, color: WHITE }}>Mods</span>
-        <span style={{ color: FORGE_STEEL }}>{summary.counts}</span>
-        <UpdatesChip n={summary.updates} />
-        <span style={{ flex: "1 1 auto" }} />
-        <Prompt button="X" label={MODS_TAB_TITLE} />
-      </span>
-      <span style={{ color: TONE[summary.status.tone], whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-        {summary.status.text}
-      </span>
-    </DialogButton>
+    <ModsCardButton onOpen={open} prompt={MODS_TAB_TITLE}>
+      <CardFace
+        label={MODS_TAB_TITLE}
+        value={total > 0 ? total : undefined}
+        valueText={total > 0 ? `active · ${summary.counts}` : summary.counts}
+        updates={summary.updates}
+        status={{ text: summary.status.text, role: toneRole(summary.status.tone) }}
+        prompt={MODS_TAB_TITLE}
+      />
+    </ModsCardButton>
   );
 }
 

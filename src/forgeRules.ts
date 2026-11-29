@@ -469,8 +469,96 @@ export function profileSwitchSummary(
 // their switches, saves, Upscaling and Load order. Long explanations sit
 // behind "Why?" in a small modal; the anti-cheat override exists only there.
 
-/** Pixel sizes at 1080p, matched to Steam's game-page meta text. */
-export const CARD_TEXT = { title: 18, body: 16, button: 15, hint: 14 } as const;
+/** The Mods tab's look, ONE layout for Steam game pages and The Collector's
+ * ROM pages (anygame.80). Core's three text sizes, measured from Core UI
+ * snapshots of a Steam game page at the TV's 1348 px viewport: Steam's
+ * labels (tab titles, LAST PLAYED) are 12px/700 uppercase with 0.5px
+ * tracking, its values 16px, its section heading 18px/500 white. Panels and
+ * buttons are square; only the card (a floating thing) takes Core's float
+ * radius. Focus is a lift plus a crimson accent, never an outline ring. */
+export const MODS_TEXT = { label: 12, value: 16, heading: 18 } as const;
+export const MODS_LOOK = {
+  /** Core's lift on focus (CORE-UI.md: "focus is a lift with no ring"). */
+  liftPx: 2,
+  /** The crimson accent bar on a focused button (Core's square left bar). */
+  accentPx: 3,
+  buttonHeightPx: 40,
+  buttonPadXPx: 16,
+  panePadYPx: 16,
+  panePadXPx: 20,
+  gapPx: 8,
+  labelTrackingPx: 0.5,
+  labelColumnPx: 112,
+  /** A button grid's narrowest column (four across a 1273 px pane). */
+  gridMinPx: 200,
+} as const;
+/** The Overview / Activity card, Core's card style: Core's How long to beat
+ * card (13px/600 uppercase label at 0.14em, a 30px/600 white number, 16px
+ * text, 22 x 24 px padding, at most 440 px wide among Steam's sections). In
+ * The Collector's card slot it fills the slot like the slot's own cards
+ * (20 x 22 px padding, 150 px tall). */
+export const CARD_FACE = {
+  label: 13,
+  labelTrackingEm: 0.14,
+  value: 30,
+  note: 16,
+  padYPx: 22,
+  padXPx: 24,
+  maxWidthPx: 440,
+  slotPadYPx: 20,
+  slotPadXPx: 22,
+  slotMinHeightPx: 150,
+  /** The Collector's `.romm-ext-card` padding, covered so focus fills the slot. */
+  slotInsetPx: 4,
+} as const;
+
+/** What a status colour means on the game page. Core's palette (corePalette.ts)
+ * has a success green ("ok") and an amber "warning"; on the Mods tab and card
+ * everything that wants attention (updates, waiting, problems, the lock) is
+ * crimson and everything else steel or hint: success reads as plain steel
+ * (TV review: "Ready · PCSX2" in green read as off-palette). No green, no amber. */
+export type ToneRole = "attention" | "success" | "neutral" | "hint";
+export function toneRole(tone: StatusTone | ChipTone): ToneRole {
+  switch (tone) {
+    case "ok":
+      return "success";
+    case "warn":
+    case "error":
+    case "crimson":
+    case "amber":
+      return "attention";
+    case "steel":
+      return "neutral";
+    default:
+      return "hint";
+  }
+}
+
+/** A failure message shortened to one plain sentence for the page; the full
+ * text (paths, codecs, exception names) goes behind "Details". */
+export const PLAIN_ERROR_MAX = 90;
+const TECHNICAL = /b'|b"|\\|Traceback|Errno|Exception|0x[0-9a-f]{2,}|\b[A-Z]:[\\/]|\.py\b|codec/i;
+export function plainError(message: unknown, max: number = PLAIN_ERROR_MAX): { text: string; detail?: string } {
+  const full = String(message ?? "").replace(/\s+/g, " ").trim();
+  if (!full) return { text: "" };
+  if (full.length <= max && !TECHNICAL.test(full)) return { text: full };
+  // The first sentence, kept clause by clause (": " / "; ") until a clause is
+  // technical or the sentence would grow past max.
+  const sentence = full.split(/\.\s|\s\(/)[0];
+  const parts = sentence.split(/(:\s|;\s)/);
+  let head = parts[0];
+  for (let i = 1; i + 1 < parts.length; i += 2) {
+    const next = parts[i + 1];
+    if (TECHNICAL.test(next) || head.length + 2 + next.length > max) break;
+    head += `${parts[i].trim() === ";" ? ";" : ":"} ${next}`;
+  }
+  head = head.trim();
+  if (head.length > max) head = `${head.slice(0, max - 1).replace(/\s+\S*$/, "")}…`;
+  if (head.length < 12 || TECHNICAL.test(head)) head = "Something went wrong";
+  head = head.charAt(0).toUpperCase() + head.slice(1);
+  if (!/[.!?…]$/.test(head)) head += ".";
+  return { text: head, detail: full };
+}
 
 export type ChipTone = "crimson" | "steel" | "amber" | "hint";
 export interface CardChip {
@@ -543,7 +631,7 @@ export function lockSummary(ac: Pick<AntiCheatVerdict, "products">): string {
 
 // ---- The Overview card (anygame.72) --------------------------------------------
 // On the game page, mods are a Mods tab (beside Steam's or The Collector's own
-// tabs) plus a card in the Overview: the active-mod count, an amber "N
+// tabs) plus a card in the Overview: the active-mod count, a crimson "N
 // updates" chip when updates exist, and ONE status line. X on the card opens
 // the Mods tab. On Steam pages both live on screen two (anygame.77); there is
 // no row fallback any more.

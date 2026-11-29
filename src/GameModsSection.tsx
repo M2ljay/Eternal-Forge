@@ -54,18 +54,14 @@ import {
 } from "./api";
 import {
   AntiCheatVerdict,
-  CARD_TEXT,
-  CardChip,
   CardInput,
   MODS_TAB_ID,
   MODS_TAB_TITLE,
-  StatusTone,
   activeLabel,
   cardPress,
   cardSummary,
-  updatesChip,
+  toneRole,
   FORGE_CRIMSON,
-  FORGE_GUNMETAL,
   FORGE_STEEL,
   RestorePlan,
   countLabel,
@@ -95,7 +91,8 @@ import { toggleMod } from "./install";
 import { notifyGameStateChanged, setBrowseGame, setDetailOrigin, setSelectedMod, subscribeGameState } from "./state";
 import { pushFromGamePage } from "./Tabs";
 import { backupBeforeChange, openRestoreSaves, subscribeSaveBackups } from "./SaveBackup";
-import { AMBER, BLACK, CRIMSON_TEXT, GREEN, GUNMETAL_RAISED, STEEL_MUTED, WHITE } from "./palette";
+import { STEEL_MUTED, WHITE } from "./palette";
+import { Btn, CARD_WRAP, CardFace, Chip, Line, ModsCardButton, ModsRoot, Pane, ROLE_COLOR, ROW, Summary, TEXT } from "./ModsLook";
 import { setUpGame } from "./ExperimentalSetup";
 import { noteOptiScaler, subscribeOptiScaler } from "./optiscaler";
 import { openForgeLoadOrder, openProfiles } from "./ForgeLoadOrder";
@@ -107,148 +104,8 @@ const BROWSE_ROUTE = "/nexus-mods";
 const DETAIL_ROUTE = "/nexus-mods/mod";
 const MANAGER_ROUTE = "/nexus-mods/manager";
 
-const BTN = "forge-btn";
-const ROW = "forge-row";
-const TEXT = "forge-text";
-const OV = "forge-ov";
-const OV_MAIN = "forge-ov-main";
-const OV_LABEL = "forge-ov-label";
-const TABPANE = "forge-tabpane";
-
-const STATUS_COLOR: Record<StatusTone, string> = {
-  ok: GREEN,
-  warn: AMBER,
-  error: CRIMSON_TEXT,
-  hint: STEEL_MUTED,
-};
-
-/** A controller prompt: the button's letter in a small square (no
- * keyboard or mouse hints anywhere on the card). */
-export function Prompt({ button, label }: { button: string; label: string }) {
-  return (
-    <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", color: STEEL_MUTED, fontSize: `${CARD_TEXT.hint}px`, flex: "0 0 auto" }}>
-      <span
-        style={{
-          display: "inline-flex",
-          alignItems: "center",
-          justifyContent: "center",
-          width: "22px",
-          height: "22px",
-          borderRadius: "50%",
-          background: GUNMETAL_RAISED,
-          color: WHITE,
-          fontWeight: 700,
-          fontSize: "13px",
-        }}
-      >
-        {button}
-      </span>
-      {label}
-    </span>
-  );
-}
-
-/** The amber "N updates" chip: black text on amber. */
-export function UpdatesChip({ n }: { n: number }) {
-  const text = updatesChip(n);
-  if (!text) return null;
-  return (
-    <span
-      style={{
-        fontSize: `${CARD_TEXT.hint}px`,
-        fontWeight: 700,
-        padding: "3px 10px",
-        borderRadius: "12px",
-        background: AMBER,
-        color: BLACK,
-        flex: "0 0 auto",
-        whiteSpace: "nowrap",
-      }}
-    >
-      {text}
-    </span>
-  );
-}
-// Focus is a crimson edge and a lighter surface, never a glow. Text never
-// wraps: one line, cut with an ellipsis.
-const CSS = `
-.${TEXT} { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.${BTN}, .${ROW} {
-  color: ${FORGE_STEEL} !important;
-  border: 2px solid transparent !important;
-  border-radius: 6px !important;
-  box-shadow: none !important;
-  min-width: 0 !important;
-}
-.${BTN}, .${ROW} { background: ${GUNMETAL_RAISED} !important; }
-.${BTN} {
-  height: 36px !important;
-  padding: 0 14px !important;
-  font-size: ${CARD_TEXT.button}px !important;
-  line-height: 1 !important;
-  white-space: nowrap;
-}
-.${BTN}.gpfocus, .${BTN}.gpfocuswithin, .${BTN}:hover,
-.${ROW}.gpfocus, .${ROW}.gpfocuswithin, .${ROW}:hover {
-  border-color: ${FORGE_CRIMSON} !important;
-  background: ${GUNMETAL_RAISED} !important;
-  color: ${WHITE} !important;
-}
-.${BTN}.forge-primary { background: ${FORGE_CRIMSON} !important; color: ${WHITE} !important; }
-.${BTN}.forge-primary.gpfocus, .${BTN}.forge-primary:hover { border-color: ${WHITE} !important; }
-.${OV} { width: 100%; box-sizing: border-box; margin-bottom: 16px; color: ${FORGE_STEEL}; line-height: 1.3; }
-.${OV_MAIN} {
-  position: relative;
-  width: 100% !important;
-  box-sizing: border-box;
-  background: ${FORGE_GUNMETAL} !important;
-  border: none !important;
-  border-radius: 10px !important;
-  box-shadow: none !important;
-  color: ${FORGE_STEEL} !important;
-  min-width: 0 !important;
-  padding: 22px 24px !important;
-  text-align: left;
-}
-.${OV_MAIN}.gpfocus, .${OV_MAIN}:hover { background: ${GUNMETAL_RAISED} !important; }
-.${OV_MAIN}.gpfocus::after, .${OV_MAIN}:hover::after {
-  content: ""; position: absolute; inset: -3px; border: 2px solid ${FORGE_CRIMSON}; border-radius: 0; pointer-events: none;
-}
-.${OV_LABEL} { font-size: 13px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: ${FORGE_STEEL}; }
-.${TABPANE} { background: ${FORGE_GUNMETAL}; border-radius: 10px; margin-top: 6px; padding: 8px 14px 12px 16px; }
-`;
-
-interface Status {
-  anticheat: AntiCheatVerdict;
-  guard: ForgeGuardSummary;
-}
-
-const TONE_COLOR: Record<CardChip["tone"], string> = {
-  crimson: CRIMSON_TEXT,
-  steel: FORGE_STEEL,
-  amber: AMBER,
-  hint: STEEL_MUTED,
-};
-
-function Chip({ chip }: { chip: CardChip }) {
-  return (
-    <span
-      className={TEXT}
-      style={{
-        fontSize: `${CARD_TEXT.hint}px`,
-        fontWeight: chip.tone === "crimson" ? 700 : 600,
-        padding: "3px 10px",
-        borderRadius: "12px",
-        background: GUNMETAL_RAISED,
-        color: TONE_COLOR[chip.tone],
-        flex: "0 1 auto",
-      }}
-    >
-      {chip.text}
-    </span>
-  );
-}
-
+// The tab's and card's look is shared with The Collector's ROM pages
+// (ModsLook.tsx): one layout, square, Core's palette and text sizes.
 function Button({
   onClick,
   children,
@@ -261,38 +118,15 @@ function Button({
   disabled?: boolean;
 }) {
   return (
-    <DialogButton
-      className={`${BTN}${primary ? " forge-primary" : ""}`}
-      disabled={disabled}
-      onClick={onClick}
-      style={{ width: "auto", flex: "0 0 auto" }}
-    >
+    <Btn primary={primary} disabled={disabled} onClick={onClick}>
       {children}
-    </DialogButton>
+    </Btn>
   );
 }
 
-/** One line of the details: a label, a one-line text, then its buttons. */
-function Line({
-  label,
-  text,
-  color,
-  children,
-}: {
-  label: string;
-  text?: ReactNode;
-  color?: string;
-  children?: ReactNode;
-}) {
-  return (
-    <Focusable flow-children="row" style={{ display: "flex", alignItems: "center", gap: "8px", minHeight: "40px" }}>
-      <span style={{ color: WHITE, fontWeight: 600, flex: "0 0 auto", minWidth: "96px" }}>{label}</span>
-      <span className={TEXT} style={{ color: color ?? FORGE_STEEL, flex: "1 1 auto" }}>
-        {text}
-      </span>
-      {children}
-    </Focusable>
-  );
+interface Status {
+  anticheat: AntiCheatVerdict;
+  guard: ForgeGuardSummary;
 }
 
 /** A small modal for what does not fit on one line. */
@@ -310,7 +144,7 @@ function WhyModal({
   return (
     <ModalRoot closeModal={closeModal}>
       <h3 style={{ marginTop: 0 }}>{title}</h3>
-      <div style={{ fontSize: `${CARD_TEXT.body}px`, lineHeight: 1.45, marginBottom: "12px" }}>{body}</div>
+      <div style={{ fontSize: "16px", lineHeight: 1.45, marginBottom: "12px" }}>{body}</div>
       {children}
       <ButtonItem layout="below" onClick={() => closeModal?.()}>
         Close
@@ -619,15 +453,12 @@ function ModsCard({ appId, view }: { appId: number; view: "card" | "tab" }) {
   const saveLine = saveBackupLine(savesFound, saves?.game, now);
 
   const detailsBody = (
-    <Focusable
-            flow-children="column"
-            style={{ display: "flex", flexDirection: "column", gap: "4px", padding: "0 14px 12px 16px" }}
-          >
+    <Focusable flow-children="column" style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
             {detailLines(card).map((kind) => {
               switch (kind) {
                 case "lock":
                   return (
-                    <Line key={kind} label="Anti-cheat" text={lockSummary(ac)} color={CRIMSON_TEXT}>
+                    <Line key={kind} label="Anti-cheat" text={lockSummary(ac)} color={ROLE_COLOR.attention}>
                       {lockLineActions({ locked, managed: Boolean(game), enabledCount, overrideOn: false }).map((a) =>
                         a === "switch-off" ? (
                           <Button key={a} primary disabled={busy} onClick={allOff}>
@@ -643,7 +474,7 @@ function ModsCard({ appId, view }: { appId: number; view: "card" | "tab" }) {
                   );
                 case "override":
                   return (
-                    <Line key={kind} label="Anti-cheat" text={overrideOnLabel(ac)} color={CRIMSON_TEXT}>
+                    <Line key={kind} label="Anti-cheat" text={overrideOnLabel(ac)} color={ROLE_COLOR.attention}>
                       {lockLineActions({ locked: false, managed: Boolean(game), enabledCount, overrideOn: true }).map((a) =>
                         a === "lock-again" ? (
                           <Button key={a} disabled={busy} onClick={relock}>
@@ -659,7 +490,7 @@ function ModsCard({ appId, view }: { appId: number; view: "card" | "tab" }) {
                   );
                 case "offer":
                   return (
-                    <Line key={kind} label="Crashes" text="Closed early twice since its mods changed" color={AMBER}>
+                    <Line key={kind} label="Crashes" text="Closed early twice since its mods changed" color={ROLE_COLOR.attention}>
                       <Button primary disabled={busy} onClick={offerRestore}>
                         Restore...
                       </Button>
@@ -710,7 +541,7 @@ function ModsCard({ appId, view }: { appId: number; view: "card" | "tab" }) {
                       text={
                         <>
                           {saveLine.text}
-                          {saveLine.failed && <span style={{ color: AMBER }}> · {saveLine.failed}</span>}
+                          {saveLine.failed && <span style={{ color: ROLE_COLOR.attention }}> · {saveLine.failed}</span>}
                         </>
                       }
                     >
@@ -743,17 +574,25 @@ function ModsCard({ appId, view }: { appId: number; view: "card" | "tab" }) {
     offer: Boolean(guard.offer),
     loadOrder: lo?.supported ? lo.counts : undefined,
   });
+  const total = game ? list.length : 0;
+  const counts = total > 0 ? (total !== summary.active ? `${summary.active} of ${total} active` : `${summary.active} active`) : activeLabel(0, 0);
+  const line = { text: summary.status.text, role: toneRole(summary.status.tone) };
   if (view === "tab") {
+    // The same layout as the ROM page's tab (RomMods.tsx): the summary, then
+    // the details, in square gunmetal panes on the page's black.
     return (
-      <Focusable className={TABPANE} flow-children="column" style={{ display: "flex", flexDirection: "column" }}>
-        <style>{CSS}</style>
-        {detailsBody}
-      </Focusable>
+      <ModsRoot className="forge-tabpane">
+        <Pane>
+          <Summary counts={counts} updates={summary.updates} status={line} />
+          {detailsBody}
+        </Pane>
+      </ModsRoot>
     );
   }
-  // The Overview card (view === "card"), styled like Steam's section cards
-  // under Core: gunmetal, 10 px radius, steel text, the amber chip with black
-  // text, a crimson edge on focus and no glow. X opens the Mods tab.
+  // The Overview card (view === "card"), Core's card style, the same face as
+  // the ROM page's card: gunmetal, the float radius, the hint label, the big
+  // white count, the crimson updates chip, one status line and the X prompt;
+  // focus is the raised fill, a lift and a crimson bar, never a ring.
   const steamTab = steamTabs.injected(appId);
   const press = cardPress({ mode, steamTab: steamTabs.has(appId) });
   const openTab = () => {
@@ -768,43 +607,18 @@ function ModsCard({ appId, view }: { appId: number; view: "card" | "tab" }) {
     );
   };
   const xLabel = press === "setup" ? "Set up" : MODS_TAB_TITLE;
-  const total = game ? list.length : 0;
   return (
-    <Focusable className={OV} flow-children="column" style={{ display: "flex", flexDirection: "column" }}>
-      <style>{CSS}</style>
-      <DialogButton
-        className={OV_MAIN}
-        onClick={openTab}
-        onSecondaryButton={openTab}
-        onSecondaryActionDescription={xLabel}
-        data-forge-steam-tab={steamTab ? "1" : "0"}
-        style={{ display: "flex", flexDirection: "column", alignItems: "stretch", gap: "10px" }}
-      >
-        <span className={OV_LABEL}>{MODS_TAB_TITLE}</span>
-        <span style={{ display: "flex", alignItems: "center", gap: "12px", minWidth: 0 }}>
-          {total > 0 ? (
-            <>
-              <span style={{ fontSize: "30px", fontWeight: 700, color: WHITE, flex: "0 0 auto", lineHeight: 1 }}>
-                {summary.active}
-              </span>
-              <span className={TEXT} style={{ color: FORGE_STEEL, fontSize: `${CARD_TEXT.title}px`, flex: "0 1 auto" }}>
-                {total !== summary.active ? `of ${total} active` : "active"}
-              </span>
-            </>
-          ) : (
-            <span className={TEXT} style={{ color: FORGE_STEEL, fontSize: `${CARD_TEXT.title}px`, flex: "0 1 auto" }}>
-              {activeLabel(summary.active, total)}
-            </span>
-          )}
-          <UpdatesChip n={summary.updates} />
-        </span>
-        <span style={{ display: "flex", alignItems: "center", gap: "12px", minWidth: 0 }}>
-          <span className={TEXT} style={{ color: STATUS_COLOR[summary.status.tone], flex: "1 1 auto" }}>
-            {summary.status.text}
-          </span>
-          <Prompt button="X" label={xLabel} />
-        </span>
-      </DialogButton>
+    <Focusable className={CARD_WRAP} flow-children="column">
+      <ModsCardButton onOpen={openTab} prompt={xLabel} extraProps={{ "data-forge-steam-tab": steamTab ? "1" : "0" }}>
+        <CardFace
+          label={MODS_TAB_TITLE}
+          value={total > 0 ? summary.active : undefined}
+          valueText={total > 0 ? (total !== summary.active ? `of ${total} active` : "active") : activeLabel(summary.active, total)}
+          updates={summary.updates}
+          status={line}
+          prompt={xLabel}
+        />
+      </ModsCardButton>
     </Focusable>
   );
 }
@@ -814,7 +628,7 @@ function ModsCard({ appId, view }: { appId: number; view: "card" | "tab" }) {
 function ModsModal({ title, children, closeModal }: { title: string; children: ReactNode; closeModal?: () => void }) {
   return (
     <ModalRoot closeModal={closeModal}>
-      <div style={{ color: WHITE, fontSize: `${CARD_TEXT.title}px`, fontWeight: 700, marginBottom: "8px" }}>{title}</div>
+      <div style={{ color: WHITE, fontSize: "18px", fontWeight: 500, marginBottom: "8px" }}>{title}</div>
       {children}
     </ModalRoot>
   );
@@ -874,7 +688,6 @@ function ModList({
                 height: "40px",
                 padding: "0 12px",
                 textAlign: "left",
-                fontSize: `${CARD_TEXT.body}px`,
               }}
             >
               <span
@@ -890,9 +703,9 @@ function ModList({
               <span className={TEXT} style={{ flex: "1 1 auto", color: WHITE }}>
                 {m.name ?? m.folder}
               </span>
-              {m.version && <span style={{ fontSize: `${CARD_TEXT.hint}px`, color: STEEL_MUTED }}>{m.version}</span>}
-              {hasUpdate && <Chip chip={{ text: "Update", tone: "amber" }} />}
-              <span style={{ fontSize: `${CARD_TEXT.hint}px`, minWidth: "28px", textAlign: "right" }}>
+              {m.version && <span style={{ color: STEEL_MUTED, flex: "0 0 auto" }}>{m.version}</span>}
+              {hasUpdate && <Chip text="Update" role="attention" />}
+              <span style={{ minWidth: "28px", textAlign: "right", flex: "0 0 auto" }}>
                 {m.togglable === false ? "always on" : m.enabled ? "On" : "Off"}
               </span>
             </DialogButton>
@@ -1056,7 +869,7 @@ function UpscalingEntry({ appId, game }: { appId: number; game?: SupportedGame }
       />
     );
 
-  const color = line.tone === "refused" || line.tone === "suspect" ? CRIMSON_TEXT : line.tone === "installed" ? GREEN : STEEL_MUTED;
+  const color = ROLE_COLOR[line.tone === "refused" || line.tone === "suspect" ? "attention" : line.tone === "installed" ? "success" : "hint"];
   return (
     <Line label="Upscaling" text={line.text} color={color}>
       {line.tone === "refused" && st.refusal?.detail && (
@@ -1196,7 +1009,7 @@ function LoadOrderEntry({ appId, game, locked }: { appId: number; game?: Support
       {st.counts?.active ?? 0} of {st.counts?.plugins ?? 0} on
       {st.current_profile ? ` · ${st.current_profile}` : ""}
       {" · "}
-      <span style={{ color: sum.tone === "error" ? CRIMSON_TEXT : sum.tone === "warn" ? AMBER : GREEN }}>{sum.text}</span>
+      <span style={{ color: ROLE_COLOR[toneRole(sum.tone)] }}>{sum.text}</span>
     </>
   );
   return (

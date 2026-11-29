@@ -428,7 +428,7 @@ Details, sources and the reasoning: [docs/forge.md](docs/forge.md).
   screen two since anygame.77).** Under Core's game view (screen one is only
   the art, the logo and the play bar), mods are a **Mods tab** in Steam's own
   tab row plus a **Mods card** among Steam's section cards, one press down
-  from Play: the active-mod count, an amber *N updates* chip, one status line
+  from Play: the active-mod count, a crimson *N updates* chip, one status line
   (*Load order OK*, *Up to date*, *Locked · Ricochet*, *Not set up*) and **X**
   to open the tab (**Set up** for a game that is not set up). The tab holds
   the mods with a switch each, Open / Update, Add mods, My Mods, saves,
@@ -442,6 +442,9 @@ Details, sources and the reasoning: [docs/forge.md](docs/forge.md).
   tabbed page for its How long to beat card (whichever loads first), and
   each game page's outcome (attached, or why not) is written once to
   Forge's log and answered by `window[Symbol.for("forge.gamePage.status")]()`.
+  Since anygame.80 the tab and card look the same on Steam games and ROMs:
+  square gunmetal panes and raised buttons, Core's text sizes and palette,
+  focus a lift and a crimson bar, the card in Core's card style.
   Controller
   only; B from a page opened here returns to the game page. Any error leaves
   Steam's page untouched, and the patch switches itself off for the session

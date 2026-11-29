@@ -33,7 +33,7 @@ save backups are tested by `tests/test_save_backup.py` against a fake
 The frontend parts can be switched off in the plugin's Settings, under
 **Game page**.
 
-## Mods tab and Overview card (anygame.72, screen two since anygame.77, Steam's tabbed page patched since anygame.78, beside Core 3.3.12 since anygame.79)
+## Mods tab and Overview card (anygame.72, screen two since anygame.77, Steam's tabbed page patched since anygame.78, beside Core 3.3.12 since anygame.79, one look on Steam and ROM pages since anygame.80)
 
 The approved design ("Core: current vision", boards 6 and 7, and the game
 view board `GameSteam`): on every game page mods are a **Mods tab** beside
@@ -69,7 +69,62 @@ section cards. **Forge never draws anything on screen one.**
 On a ROM page (The Collector's own page) Forge registers its tab with
 `order: 25`, so Mods sits between Achievements (20) and Saves (30) as on the
 board; The Collector's built-in orders are Overview 0, Achievements 20,
-Saves 30, Media 34, Details 37, BIOS 40 (anygame.75). The Overview card registers at `order: 20`, between The Collector's RetroAchievements (10) and Save sync (30) cards (anygame.76). ROM pages are unchanged by anygame.77, anygame.78 and anygame.79.
+Saves 30, Media 34, Details 37, BIOS 40 (anygame.75). The Overview card registers at `order: 20`, between The Collector's RetroAchievements (10) and Save sync (30) cards (anygame.76). ROM pages are unchanged by anygame.77, anygame.78 and anygame.79; anygame.80 gives them the same look as Steam pages (below).
+
+### One look on Steam and ROM pages (anygame.80)
+
+A review of Core UI snapshots (finding G9) found two different Mods tabs:
+on a Steam game page one gunmetal pane with 10 px corners, label / text /
+button rows and raised 6 px buttons; on a ROM page no pane, headings with a
+3 px crimson bar, nine Decky default buttons (white 15% fill, 2 px corners,
+`rgb(220,222,223)` text) and green and orange status text. The goal: no
+visible difference between a Steam game and a ROM.
+
+Both pages now render the same pieces from `src/ModsLook.tsx` (`ModsRoot`,
+`Pane`, `Summary`, `Line`, `ItemLine`, `Btn`, `Chip`, `UpdatesChip`,
+`Prompt`, `CardFace`, `ModsCardButton`) with one stylesheet (`MODS_CSS`):
+
+- **The tab:** square gunmetal panes on the page's black. The first pane is
+  the summary (the counts, the crimson *N updates* chip, the ROM's platform
+  on ROM pages, one status line); then the details. A Steam game keeps its
+  labelled lines (Mods with its switches, Saves, Upscaling, Load order, the
+  lock) in that pane; a ROM gets one pane per group (Mods, Cheats, Built-in
+  patches, Not offered) with an 18px heading. Every button is Forge's square
+  raised button; no Decky default button is left on the ROM tab.
+- **The card:** Core's card style on both pages (Core's How long to beat
+  card: label, big count, status line, **X Mods**). In The Collector's card
+  slot it fills the slot instead of sitting 4 px inside it. A ROM card shows
+  its total too (mods, patches and cheats that are on).
+- **Text sizes:** Core's three, measured on Steam's game page: 12px/700
+  uppercase labels, 16px values, 18px headings (the card keeps Core's 13px
+  label and 30px count).
+- **Focus:** a lift plus a crimson accent (a left bar on buttons, a bottom
+  bar on the card), never an outline ring; Core UI strips rings and
+  pseudo-element edges from focused elements, so the accent is the element's
+  own inset shadow.
+- **Status colours:** crimson for attention, steel for everything else
+  (success included) and hint for secondary text; no green and no amber on
+  the game page (`toneRole`).
+- **From the TV photos of .79:** the Steam pane no longer turns light blue
+  while something in it has focus (Steam's focus-within band is cleared, the
+  pane stays gunmetal) and focus has no ring; on the ROM page the source and
+  link buttons are a grid that fits the width (no more four wide light-blue
+  buttons), *can't be read* is a hint rather than an orange warning, a
+  failure such as a CHD that cannot be decoded is one plain sentence
+  (*PCSX2 game file: the image could not be decoded.*) with the full text
+  behind **Details**, and nothing on the tab can push it past the screen (the
+  long line had pushed the platform name off the right edge).
+- **Core's values:** Core publishes no card or text tokens
+  (`window[Symbol.for("core.gameView")]` holds the play bar's layout,
+  `core.ui.classMaps` class names only), so the card reads Core's
+  `--core-radius-float` and everything else is the measured default.
+
+Nothing else changed: the tab's id (`forge-mods` on Steam pages,
+`forge.mods` / `forge.mods.card` and orders 25 / 20 on ROM pages), the
+scout, the anchors and the Collector contract are as they were.
+Tests: `tests/forge.test.mjs` (the shared look on both pages, square panes
+and buttons, the float radius only on the card, focus a lift plus crimson,
+the text sizes, `toneRole`, widths and grids, `plainError`).
 
 ### Why anygame.77 showed nothing on the TV
 
@@ -293,15 +348,16 @@ next game page)*, or the .77 lines (*N below the overview panel*).
 
 ### The card
 
-Styled like Steam's section cards under Core (and the board's Mods card):
-gunmetal `#1A1D21`, 10 px radius, steel `#C9D1D9` text, 22 x 24 px padding,
-on screen two among Steam's cards:
+Core's card style (since anygame.80 the same face as the ROM card, see "One
+look on Steam and ROM pages"): gunmetal `#1A1D21`, Core's float radius,
+steel `#C9D1D9` text, 22 x 24 px padding, at most 440 px wide, on screen two
+among Steam's cards:
 
 - **MODS** in small caps, the active-mod count large (*3 active*, *3 of 5
-  active*, *No mods*), and an amber `#C98B4A` chip with black text when
-  updates exist (*2 updates*);
+  active*, *No mods*), and a crimson chip with white text when updates exist
+  (*2 updates*);
 - **one status line**, most urgent first (`cardSummary`): *Locked ·
-  Ricochet* (crimson), *Closed early twice · restore offered* (amber), *Not
+  Ricochet* (crimson), *Closed early twice · restore offered* (crimson), *Not
   set up · press X to set up*, *Load order OK* / *Load order: 1 problem* (the
   Bethesda games), *No mods yet*, *All 4 off*, *Updates waiting*, *Up to
   date*;
@@ -366,7 +422,7 @@ and offers two versioned globals (contract: The Collector's
 
 ### The ROM card and tab (`src/RomMods.tsx`)
 
-The card: Forge's mod count, the amber updates chip, one status line
+The card: Forge's count (mods, patches and cheats that are on), the crimson updates chip, one status line
 (`romCardSummary`: *Ready · Dolphin*, *Texture packs is off*, *No known mod
 folder for this emulator*, *Install the game to add mods*, *Update The
 Collector to mod ROMs with Forge*), X opens the tab through `ctx.openTab`
