@@ -690,3 +690,16 @@ test("long errors become one plain sentence, the rest behind Details", () => {
   assert.deepEqual(plainError(""), { text: "" });
   assert.deepEqual(plainError(undefined), { text: "" });
 });
+
+test("the VR releases toast posts only what the backend claims as never announced", () => {
+  // TV: the same "3 new VR releases" toast at 4:13 and again at 4:17, because
+  // every load toasted whatever was unseen (anygame.82).
+  const index = readCode("index.tsx");
+  const at = index.indexOf("const vrTimer = setTimeout(");
+  const timer = index.slice(at, index.indexOf("}, 45000);", at));
+  assert.ok(at > 0, "the VR toast timer moved");
+  assert.match(timer, /claimVrAnnouncement\(\)/);
+  assert.match(timer, /if \(r\?\.count\)/);
+  assert.ok(!/getVrReleases|r\.new\b/.test(timer), "never toasts the unseen count");
+  assert.match(read("api.ts"), /callable<\[\], \{ ok: boolean; count: number; first: string; ids: string\[\] \}>\(\s*"claim_vr_announcement"/);
+});

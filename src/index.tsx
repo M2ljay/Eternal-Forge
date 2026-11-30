@@ -113,7 +113,7 @@ import {
   getPluginUpdate,
   hideLoaderConsole,
 } from "./api";
-import { getVrReleases } from "./api";
+import { claimVrAnnouncement } from "./api";
 import { applyUpdateHold } from "./holdUpdates";
 import { registerGamePagePatch, unregisterGamePagePatch } from "./gamePagePatch";
 import { watchGamePage } from "./collectorBridge";
@@ -4917,16 +4917,16 @@ export default definePlugin(() => {
     }
   );
 
-  // New VR mod releases, once Steam has settled: a toast only when there
-  // is something new since they were last marked as seen.
+  // New VR mod releases, once Steam has settled: one toast per new release
+  // set. The backend answers only releases never announced before and
+  // records them first, so a reload does not repeat the same toast.
   const vrTimer = setTimeout(() => {
-    getVrReleases(false)
+    claimVrAnnouncement()
       .then((r) => {
-        if (r?.new) {
-          const first = r.items.find((i) => i.new);
+        if (r?.count) {
           toaster.toast({
-            title: `${r.new} new VR release${r.new === 1 ? "" : "s"}`,
-            body: `${first?.title ?? ""} - see the Updates tab`,
+            title: `${r.count} new VR release${r.count === 1 ? "" : "s"}`,
+            body: `${r.first} - see the Updates tab`,
           });
         }
       })

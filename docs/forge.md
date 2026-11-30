@@ -132,6 +132,16 @@ tests read the machine's real free disk space, so they failed wherever less
 than Settings' 5 GB minimum was free (they now report 1 TB free; the space
 guards keep their own tests). No plugin behaviour changed in those fixes.
 
+anygame.82: the new-VR-releases toast is posted once per new release set.
+It used to come 45 seconds after every load whenever anything was unseen,
+so the same *3 new VR releases* returned on each Decky reload until the list
+was opened. The backend's `claim_vr_announcement` now answers only releases
+that are unseen and never announced, and records their ids (`vr_feed.announced`
+in settings, the last 2000) before answering; opening the list still marks
+everything seen. Tests: `tests/test_vr_feed.py` (announced once, survives a
+restart, only a new id is news, seen is never announced, nothing written when
+nothing is new) and `tests/forge.test.mjs` (the toast uses the claim).
+
 Nothing else changed: the tab's id (`forge-mods` on Steam pages,
 `forge.mods` / `forge.mods.card` and orders 25 / 20 on ROM pages), the
 scout, the anchors and the Collector contract are as they were.

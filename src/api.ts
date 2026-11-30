@@ -2720,6 +2720,12 @@ export const getVrReleases = callable<
   { ok: boolean; items: VrRelease[]; checked: number; errors: string[]; repos: string[]; new: number; nexus: boolean }
 >("get_vr_releases");
 export const markVrReleasesSeen = callable<[], { ok: boolean }>("mark_vr_releases_seen");
+/** The new VR releases to announce now (unseen and never announced). The
+ * backend records them as announced before answering, so each release makes
+ * at most one toast however often Forge loads. */
+export const claimVrAnnouncement = callable<[], { ok: boolean; count: number; first: string; ids: string[] }>(
+  "claim_vr_announcement"
+);
 export const addVrRepo = callable<[text: string], { ok: boolean; error?: string; repo?: string }>("add_vr_repo");
 export const removeVrRepo = callable<[repo: string], { ok: boolean }>("remove_vr_repo");
 

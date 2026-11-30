@@ -37921,6 +37921,7 @@ def _steam_game_names() -> list:
 def _vr_feed_state(settings: dict) -> dict:
     st = settings.setdefault("vr_feed", {})
     st.setdefault("seen", [])
+    st.setdefault("announced", [])
     st.setdefault("repos", [])
     return st
 
@@ -38032,6 +38033,35 @@ async def _mark_vr_releases_seen(self) -> dict:
     return {"ok": True}
 
 
+# The toast for new VR releases (anygame.82). Forge used to post it 45 s
+# after every load whenever anything was unseen, so the same "3 new VR
+# releases" came back on each Decky reload until the list was opened. Each
+# release is now announced once: its id is recorded (persisted beside
+# "seen") and only a release that is unseen AND not yet announced makes a
+# toast. Opening the list still marks everything seen.
+VR_ANNOUNCED_KEEP = 2000
+
+
+def _vr_unannounced(items: list, seen, announced) -> list:
+    """The unseen releases not announced yet, in the feed's order."""
+    seen, announced = set(seen or []), set(announced or [])
+    return [i for i in items or [] if i.get("id") and i["id"] not in seen and i["id"] not in announced]
+
+
+async def _claim_vr_announcement(self) -> dict:
+    """The releases to announce now, recorded as announced before answering,
+    so a second call (another load, a reload) answers nothing for them."""
+    feed = await _get_vr_releases(self, False)
+    settings = _load_settings()
+    st = _vr_feed_state(settings)
+    fresh = _vr_unannounced(feed.get("items") or [], st.get("seen"), st.get("announced"))
+    if fresh:
+        st["announced"] = (list(st.get("announced") or []) + [i["id"] for i in fresh])[-VR_ANNOUNCED_KEEP:]
+        _save_settings(settings)
+    return {"ok": True, "count": len(fresh), "first": fresh[0].get("title", "") if fresh else "",
+            "ids": [i["id"] for i in fresh]}
+
+
 async def _add_vr_repo(self, text: str) -> dict:
     slug = vr_feed.repo_slug(text)
     if not slug:
@@ -38056,6 +38086,7 @@ async def _remove_vr_repo(self, repo: str) -> dict:
 
 Plugin.get_vr_releases = _get_vr_releases
 Plugin.mark_vr_releases_seen = _mark_vr_releases_seen
+Plugin.claim_vr_announcement = _claim_vr_announcement
 Plugin.add_vr_repo = _add_vr_repo
 Plugin.remove_vr_repo = _remove_vr_repo
 

@@ -78,6 +78,51 @@ class ReleasesTests(unittest.TestCase):
         r = run(self.plugin.get_vr_releases(False))
         self.assertEqual(r["new"], 0)
 
+    def test_each_release_is_announced_once(self):
+        # The TV: "3 new VR releases" at 4:13 and again at 4:17, once per load.
+        with self.collect(["a", "b"]):
+            run(self.plugin.get_vr_releases(True))  # first check primes: not news
+        with self.collect(["c", "d", "e", "a", "b"]):
+            run(self.plugin.get_vr_releases(True))
+        first = run(self.plugin.claim_vr_announcement())
+        self.assertEqual((first["count"], first["ids"], first["first"]), (3, ["c", "d", "e"], "c"))
+        # A reload, and another: the same set is never announced again.
+        self.assertEqual(run(self.plugin.claim_vr_announcement())["count"], 0)
+        self.assertEqual(run(self.plugin.claim_vr_announcement())["count"], 0)
+        # Still unseen until the list is viewed.
+        self.assertEqual(run(self.plugin.get_vr_releases(False))["new"], 3)
+        # A release not announced yet appears: only that one is news.
+        with self.collect(["f", "c", "d", "e", "a", "b"]):
+            run(self.plugin.get_vr_releases(True))
+        r = run(self.plugin.claim_vr_announcement())
+        self.assertEqual((r["count"], r["ids"]), (1, ["f"]))
+        # The announced set survives a restart (it lives in settings).
+        self.assertEqual(main._load_settings()["vr_feed"]["announced"], ["c", "d", "e", "f"])
+        self.plugin = main.Plugin()
+        self.assertEqual(run(self.plugin.claim_vr_announcement())["count"], 0)
+
+    def test_viewing_the_list_still_marks_releases_seen(self):
+        with self.collect(["a"]):
+            run(self.plugin.get_vr_releases(True))
+        with self.collect(["b", "a"]):
+            run(self.plugin.get_vr_releases(True))
+        run(self.plugin.mark_vr_releases_seen())
+        self.assertEqual(run(self.plugin.get_vr_releases(False))["new"], 0)
+        self.assertEqual(run(self.plugin.claim_vr_announcement())["count"], 0, "seen is never announced")
+
+    def test_nothing_new_writes_nothing(self):
+        with self.collect(["a"]):
+            run(self.plugin.get_vr_releases(True))
+        with mock.patch.object(main, "_save_settings") as save:
+            self.assertEqual(run(self.plugin.claim_vr_announcement())["count"], 0)
+        save.assert_not_called()
+
+    def test_unannounced_rule(self):
+        items = [{"id": "a"}, {"id": "b"}, {"id": "c"}, {}]
+        self.assertEqual([i["id"] for i in main._vr_unannounced(items, ["a"], ["b"])], ["c"])
+        self.assertEqual(main._vr_unannounced(items, ["a", "b", "c"], []), [])
+        self.assertEqual(main._vr_unannounced(None, None, None), [])
+
     def test_cached_without_force(self):
         with self.collect(["a"]):
             run(self.plugin.get_vr_releases(True))

@@ -399,7 +399,7 @@ ALLOWED_UNGATED = {
         # Pins and profiles live in forge.json; switching applies them
         # through gated calls.
         "forge_lo_pin", "forge_profile_save", "forge_profile_delete",
-        "gb_link_game", "gb_unlink_game", "mark_launch_options_set", "mark_vr_releases_seen",
+        "gb_link_game", "gb_unlink_game", "mark_launch_options_set", "mark_vr_releases_seen", "claim_vr_announcement",
         "note_update_hold", "record_collection_installed", "refresh_content_gate",
         "register_collection", "release_update_hold", "save_experimental_game", "save_mod_setup",
         "save_problem_report", "set_api_key", "set_collection_attention", "set_downloads_paused",
