@@ -505,9 +505,14 @@ export const CARD_FACE = {
   padYPx: 22,
   padXPx: 24,
   maxWidthPx: 440,
-  slotPadYPx: 20,
+  slotPadYPx: 14,
   slotPadXPx: 22,
   slotMinHeightPx: 150,
+  /** Gap between the card's lines in the slot (6 px on Steam pages). */
+  slotGapPx: 4,
+  /** The status line wraps to at most this many lines, never an ellipsis
+   * mid-sentence (TV: "Install the game to ad..."). */
+  statusLines: 2,
   /** The Collector's `.romm-ext-card` padding, covered so focus fills the slot. */
   slotInsetPx: 4,
 } as const;

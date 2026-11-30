@@ -119,24 +119,31 @@ ${FOCUS(`.${BTN}.forge-primary`)} { background: ${CRIMSON} !important; color: ${
   outline: none !important;
   color: ${STEEL} !important;
   font-size: ${C.note}px !important;
-  text-align: left;
+  text-align: left !important;
   transition: transform 120ms ease-out, background-color 120ms ease-out;
 }
+.${CARD} > * { text-align: left; }
 ${FOCUS(`.${CARD}`)} {
   background: ${GUNMETAL_RAISED} !important;
   box-shadow: inset 0 -${L.accentPx}px 0 ${CRIMSON} !important;
   outline: none !important;
   transform: translateY(-${L.liftPx}px);
 }
-.romm-ext-card .${CARD} {
+.romm-ext-card:has(> .${CARD}) { display: flex; flex-direction: column; box-sizing: border-box; min-height: ${C.slotMinHeightPx}px; }
+.romm-ext-card > .${CARD} {
+  flex: 1 1 auto;
   width: calc(100% + ${2 * C.slotInsetPx}px) !important;
-  min-height: ${C.slotMinHeightPx}px;
-  height: calc(100% + ${2 * C.slotInsetPx}px);
+  min-height: 0;
   margin: -${C.slotInsetPx}px;
   padding: ${C.slotPadYPx}px ${C.slotPadXPx}px !important;
+  gap: ${C.slotGapPx}px;
+  contain: size;
+  overflow: hidden;
 }
 .${CARD} .forge-card-label { font-size: ${C.label}px; font-weight: 600; letter-spacing: ${C.labelTrackingEm}em; text-transform: uppercase; color: ${STEEL_MUTED}; }
 .${CARD} .forge-card-value { font-size: ${C.value}px; font-weight: 600; color: ${WHITE}; line-height: 1; flex: 0 0 auto; }
+.${CARD} .forge-card-status { white-space: normal; overflow-wrap: anywhere; line-height: 1.2; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: ${C.statusLines}; overflow: hidden; }
+.${CARD} .forge-card-prompt { display: flex; justify-content: flex-end; }
 `;
 
 /** The stylesheet, once per tab or card (React dedupes nothing here, but the
@@ -385,10 +392,10 @@ export function CardFace({
         </span>
         <UpdatesChip n={updates} />
       </span>
-      <span style={{ display: "flex", alignItems: "center", gap: "12px", minWidth: 0 }}>
-        <span className={TEXT} style={{ color: ROLE_COLOR[status.role], flex: "1 1 auto" }}>
-          {plainError(status.text).text}
-        </span>
+      <span className="forge-card-status" style={{ color: ROLE_COLOR[status.role] }}>
+        {plainError(status.text).text}
+      </span>
+      <span className="forge-card-prompt">
         <Prompt button="X" label={prompt} />
       </span>
     </>

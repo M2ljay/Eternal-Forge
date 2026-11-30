@@ -162,7 +162,7 @@ snapshots of a Steam game page at the TV's 1348 px viewport.
 | Button | raised `#2A2F36`, **square**, 40 px tall, 16px steel text, one line; the primary action crimson with white text. Equal buttons sit in a grid that fits the pane |
 | Button focus | a 2 px lift, white text and a 3 px crimson left bar (the element's own inset shadow: Core UI removes outline rings and pseudo-element edges); the primary keeps its fill and only lifts, like Core's Play |
 | Chip | square, 12px/700 uppercase; *N updates* is crimson with white text |
-| Card | Core's card style (Core's How long to beat card): gunmetal, `var(--core-radius-float, 10px)` (the only rounded thing: it floats), 22 x 24 px padding, at most 440 px wide among Steam's sections; 13px/600 uppercase hint label at 0.14em, a 30px/600 white count, one 16px status line and the **X Mods** prompt. In The Collector's card slot it fills the slot (covering its 4 px padding) with 20 x 22 px padding, like the slot's own cards |
+| Card | Core's card style (Core's How long to beat card): gunmetal, `var(--core-radius-float, 10px)` (the only rounded thing: it floats), 22 x 24 px padding, at most 440 px wide among Steam's sections; 13px/600 uppercase hint label at 0.14em, a 30px/600 white count, a 16px status line that wraps to two lines, and the **X Mods** prompt on its own line, right-aligned. In The Collector's card slot it fills the slot (covering its 4 px padding) with 14 x 22 px padding and is exactly as tall as its row's other cards: the row decides its height, never its text |
 | Card focus | the raised fill, a 2 px lift and a 3 px crimson bar along the bottom edge; never a ring |
 
 **Status colours on the game page** (the user's call, anygame.81): crimson

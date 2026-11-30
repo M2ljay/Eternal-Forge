@@ -142,6 +142,16 @@ everything seen. Tests: `tests/test_vr_feed.py` (announced once, survives a
 restart, only a new id is news, seen is never announced, nothing written when
 nothing is new) and `tests/forge.test.mjs` (the toast uses the claim).
 
+anygame.83: on the ROM page's Activity tab the Mods card cut its status
+("Install the game to ad...") beside a crowding **X MODS** prompt and stood
+about 12 px taller than Save sync. The status line now wraps to two lines,
+the prompt has its own line (right-aligned, below), and in The Collector's
+slot the card fills exactly the height the row gives it (`contain: size`, the
+slot a flex column of at least 150 px), so it is as tall as RetroAchievements
+and Save sync whatever it says; its `height: calc(100% + 8px)` had grown it
+past the row. The label is left-aligned again (Steam's button style had
+centred it). The Steam card uses the same face.
+
 Nothing else changed: the tab's id (`forge-mods` on Steam pages,
 `forge.mods` / `forge.mods.card` and orders 25 / 20 on ROM pages), the
 scout, the anchors and the Collector contract are as they were.

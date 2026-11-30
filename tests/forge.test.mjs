@@ -514,7 +514,7 @@ test("square panes and buttons, the float radius only on the card, focus a lift 
   assert.ok(!/::after|::before/.test(css), "no pseudo-element edges (Core UI removes them on focus)");
   assert.ok(!/outline: \d/.test(css), "no outline ring");
   // In The Collector's slot the card covers the slot's padding, so focus fills it.
-  assert.match(rule(".romm-ext-card .${CARD} {"), /margin: -\$\{C\.slotInsetPx\}px;/);
+  assert.match(rule(".romm-ext-card > .${CARD} {"), /margin: -\$\{C\.slotInsetPx\}px;/);
   assert.equal(CARD_FACE.slotInsetPx, 4);
 });
 
@@ -702,4 +702,33 @@ test("the VR releases toast posts only what the backend claims as never announce
   assert.match(timer, /if \(r\?\.count\)/);
   assert.ok(!/getVrReleases|r\.new\b/.test(timer), "never toasts the unseen count");
   assert.match(read("api.ts"), /callable<\[\], \{ ok: boolean; count: number; first: string; ids: string\[\] \}>\(\s*"claim_vr_announcement"/);
+});
+
+test("the ROM card: status wraps to two lines, the X prompt on its own line, as tall as its neighbours", () => {
+  // TV (anygame.82): "Install the game to ad..." cut beside a crowding X MODS,
+  // and the card about 12 px taller than Save sync.
+  const css = modsCss();
+  const rule = (sel) => {
+    const at = css.indexOf(sel);
+    assert.ok(at >= 0, sel);
+    return css.slice(at, css.indexOf("}\n", at));
+  };
+  const slot = rule(".romm-ext-card > .${CARD} {");
+  assert.match(slot, /flex: 1 1 auto;/, "fills the slot the row stretched");
+  assert.match(slot, /contain: size;/, "its content never decides the row's height");
+  assert.match(slot, /overflow: hidden;/);
+  assert.ok(!/height: calc\(100%/.test(css), "no percentage height (it grew the card past the row)");
+  assert.match(css, /\.romm-ext-card:has\(> \.\$\{CARD\}\) \{ display: flex; flex-direction: column; box-sizing: border-box; min-height: \$\{C\.slotMinHeightPx\}px; \}/);
+  assert.match(css, /\.forge-card-status \{ white-space: normal;[^\n]*-webkit-line-clamp: \$\{C\.statusLines\};/);
+  assert.match(css, /\.forge-card-prompt \{ display: flex; justify-content: flex-end; \}/);
+  assert.equal(CARD_FACE.statusLines, 2);
+  assert.match(css, /text-align: left !important;/, "the label is not centred by Steam's button style");
+  const face = read("ModsLook.tsx");
+  const at = face.indexOf("export function CardFace(");
+  const body = face.slice(at, face.indexOf("\n}\n", at));
+  assert.match(body, /<span className="forge-card-status"/);
+  assert.match(body, /<span className="forge-card-prompt">\s*<Prompt button="X"/, "the prompt has its own line");
+  // Everything fits 150 px: padding, label, the big number, two status lines, the prompt.
+  const lines = 2 * CARD_FACE.slotPadYPx + 17 + CARD_FACE.value + 2 * Math.ceil(16 * 1.2) + 22 + 3 * CARD_FACE.slotGapPx;
+  assert.ok(lines <= CARD_FACE.slotMinHeightPx, `${lines}px`);
 });
