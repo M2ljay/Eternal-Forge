@@ -512,21 +512,22 @@ export const CARD_FACE = {
   slotInsetPx: 4,
 } as const;
 
-/** What a status colour means on the game page. Core's palette (corePalette.ts)
- * has a success green ("ok") and an amber "warning"; on the Mods tab and card
- * everything that wants attention (updates, waiting, problems, the lock) is
- * crimson and everything else steel or hint: success reads as plain steel
- * (TV review: "Ready · PCSX2" in green read as off-palette). No green, no amber. */
-export type ToneRole = "attention" | "success" | "neutral" | "hint";
+/** What a status colour means on the game page (the user's call, anygame.81):
+ * crimson only for attention (errors, conflicts, the anti-cheat lock), Core's
+ * success green (corePalette.ts CORE.ok) for success ("Ready · PCSX2", "Up to
+ * date"), warnings grey (the hint colour), steel for neutral. Never amber.
+ * Updates waiting is a warning line; the crimson updates chip carries it. */
+export type ToneRole = "attention" | "success" | "warning" | "neutral" | "hint";
 export function toneRole(tone: StatusTone | ChipTone): ToneRole {
   switch (tone) {
     case "ok":
       return "success";
-    case "warn":
     case "error":
     case "crimson":
-    case "amber":
       return "attention";
+    case "warn":
+    case "amber":
+      return "warning";
     case "steel":
       return "neutral";
     default:
@@ -544,7 +545,7 @@ export function plainError(message: unknown, max: number = PLAIN_ERROR_MAX): { t
   if (full.length <= max && !TECHNICAL.test(full)) return { text: full };
   // The first sentence, kept clause by clause (": " / "; ") until a clause is
   // technical or the sentence would grow past max.
-  const sentence = full.split(/\.\s|\s\(/)[0];
+  const sentence = full.split(/\.\s/)[0];
   const parts = sentence.split(/(:\s|;\s)/);
   let head = parts[0];
   for (let i = 1; i + 1 < parts.length; i += 2) {

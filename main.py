@@ -7523,7 +7523,6 @@ def _documents_dir() -> str:
     if sys.platform == "win32":
         try:
             import ctypes
-            from ctypes import wintypes
             import uuid
             guid = uuid.UUID("FDD39AD0-238F-46AF-ADB4-6C85480369C7")
             buf = ctypes.c_wchar_p()

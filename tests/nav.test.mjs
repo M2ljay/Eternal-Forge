@@ -1271,10 +1271,12 @@ test("an installed mod's warning is shown when its page is opened", () => {
   const page = readCode("ModDetailPage.tsx");
   const load = page.indexOf("setInstalledCopy(");
   assert.ok(load > 0, "the installed-record load moved");
+  // The whole callback that receives the installed records (it grew: the
+  // mod's program and options are read there too, anygame.81 test fix).
+  const callback = page.slice(load, page.indexOf("\n    });", load));
+  assert.ok(callback.length > 0, "the installed-record callback moved");
   assert.ok(
-    /\.warning\)\s*setStale\(|warning\)\s*setStale/.test(
-      page.slice(load, load + 400)
-    ),
+    /\.warning\)\s*setStale\(|warning\)\s*setStale/.test(callback),
     "opening the page never reads the stored warning, so a mod installed " +
       "in an earlier session shows no warning at all"
   );
@@ -1894,21 +1896,26 @@ test("the framework button and its handler ask the same question", () => {
   // "I clicked it a few minutes ago and nothing, is it even working?"
   // A button that lies about being available is worse than one that is
   // honestly greyed out.
+  // The click handler now shows the framework's warning first and then
+  // runs runInstallFramework, which is where the guard lives; both are read.
   const code = readCode("index.tsx");
-  const handler = code.slice(
-    code.indexOf("const onInstallFramework"),
-    code.indexOf("const onInstallFramework") + 400
-  );
+  const at = (name) => code.indexOf(`const ${name} = `);
+  const click = code.slice(at("onInstallFramework"), at("runInstallFramework"));
+  const run = code.slice(at("runInstallFramework"), at("runInstallFramework") + 400);
+  assert.ok(at("onInstallFramework") > 0 && at("runInstallFramework") > at("onInstallFramework"), "the handlers moved");
+  assert.match(click, /runInstallFramework\(\)/, "the button's handler runs the guarded install");
   assert.match(
-    handler,
+    run,
     /frameworkInstallable\(/,
-    "onInstallFramework guards on something other than frameworkInstallable"
+    "runInstallFramework guards on something other than frameworkInstallable"
   );
-  assert.doesNotMatch(
-    handler,
-    /!game\?\.framework\?\.nexusModId/,
-    "onInstallFramework still bails out on a missing Nexus mod id"
-  );
+  for (const h of [click, run]) {
+    assert.doesNotMatch(
+      h,
+      /!game\?\.framework\?\.nexusModId/,
+      "the framework install still bails out on a missing Nexus mod id"
+    );
+  }
 });
 
 test("the merge step reads progress from the backend, not the downloads store", () => {

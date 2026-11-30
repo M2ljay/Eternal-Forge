@@ -15076,6 +15076,18 @@ def _wta_wtp(textures, formats):
     return bytes(wta), bytes(wtp)
 
 
+
+def _plenty_of_disk(test: unittest.TestCase) -> None:
+    """Report 1 TB free for the test's duration. These tests are about what
+    the backend does once space is not the problem; the disk-space guards
+    have their own tests. Without this they failed on any machine with less
+    free than Settings' minimum (5 GB by default), e.g. a CI container."""
+    usage = shutil._ntuple_diskusage(2 << 40, 1 << 40, 1 << 40)
+    patcher = mock.patch.object(main.shutil, "disk_usage", return_value=usage)
+    patcher.start()
+    test.addCleanup(patcher.stop)
+
+
 class TestNierTexturePacks(unittest.TestCase):
     """Special K texture packs, built into NieR's own files.
 
@@ -15096,6 +15108,7 @@ class TestNierTexturePacks(unittest.TestCase):
     SK = "SK_Res/inject/textures/NieRAutomata.exe/Pack/2B/"
 
     def setUp(self):
+        _plenty_of_disk(self)
         self.root = tempfile.mkdtemp(dir=TEST_ROOT)
         self.install = os.path.join(self.root, "NieRAutomata")
         self.data = os.path.join(self.install, "data")
@@ -25008,6 +25021,7 @@ class TestSlowMirrorIsLeft(unittest.TestCase):
     SIZE = 40 * 1024 * 1024
 
     def setUp(self):
+        _plenty_of_disk(self)
         main._DL_PAUSED = False
         main._DL_CANCEL.clear()
         main._DL_ACTIVE.clear()

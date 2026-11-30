@@ -19,7 +19,7 @@ import { ButtonItem, DialogButton, Focusable, ModalRoot, showModal } from "@deck
 import type { CSSProperties, ReactNode } from "react";
 
 import { CARD_FACE, MODS_LOOK, MODS_TEXT, ToneRole, plainError, updatesChip } from "./forgeRules";
-import { CRIMSON, CRIMSON_TEXT, GUNMETAL, GUNMETAL_RAISED, STEEL, STEEL_MUTED, WHITE } from "./palette";
+import { CRIMSON, CRIMSON_TEXT, GREEN, GUNMETAL, GUNMETAL_RAISED, STEEL, STEEL_MUTED, WHITE } from "./palette";
 
 export const MODS_ROOT = "forge-mods";
 export const PANE = "forge-pane";
@@ -36,11 +36,12 @@ export const WRAP = "forge-wrap";
 /** The Steam card's wrapper among Steam's section cards. */
 export const CARD_WRAP = "forge-ov";
 
-/** Status as a colour: attention is crimson (as words, CRIMSON_TEXT);
- * success and neutral are steel, hint the hint grey. */
+/** Status as a colour: attention is crimson (as words, CRIMSON_TEXT), success
+ * Core's success green, warnings and hints the hint grey, neutral steel. */
 export const ROLE_COLOR: Record<ToneRole, string> = {
   attention: CRIMSON_TEXT,
-  success: STEEL,
+  success: GREEN,
+  warning: STEEL_MUTED,
   neutral: STEEL,
   hint: STEEL_MUTED,
 };
@@ -203,12 +204,13 @@ export function Actions({ children }: { children: ReactNode }) {
 /** A message that may be long (a failure, an explanation): wrapped (at most
  * three lines), shortened to one plain sentence; the full text is behind
  * Details. Never runs past the pane. */
-export function StatusText({ text, color = STEEL, title = "Details" }: { text: string; color?: string; title?: string }) {
+export function StatusText({ text, prefix, color = STEEL, title = "Details" }: { text: string; prefix?: string; color?: string; title?: string }) {
   const p = plainError(text);
   if (!p.text) return null;
   return (
     <Focusable flow-children="row" style={{ display: "flex", alignItems: "center", gap: `${L.gapPx}px` }}>
       <div className={WRAP} style={{ color, flex: "1 1 auto" }}>
+        {prefix ? `${prefix}: ` : ""}
         {p.text}
       </div>
       {p.detail ? (

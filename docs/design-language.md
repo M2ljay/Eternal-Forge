@@ -165,12 +165,14 @@ snapshots of a Steam game page at the TV's 1348 px viewport.
 | Card | Core's card style (Core's How long to beat card): gunmetal, `var(--core-radius-float, 10px)` (the only rounded thing: it floats), 22 x 24 px padding, at most 440 px wide among Steam's sections; 13px/600 uppercase hint label at 0.14em, a 30px/600 white count, one 16px status line and the **X Mods** prompt. In The Collector's card slot it fills the slot (covering its 4 px padding) with 20 x 22 px padding, like the slot's own cards |
 | Card focus | the raised fill, a 2 px lift and a 3 px crimson bar along the bottom edge; never a ring |
 
-**Status colours on the game page:** everything that wants attention
-(updates waiting, a setting that is off, a crash offer, problems, the lock)
-is crimson (`CRIMSON_TEXT` as words, `CRIMSON` as a fill); everything else,
-success included (*Up to date*, *Ready · PCSX2*, *Load order OK*), is steel,
-and secondary text hint. **No green and no amber on the Mods tab or card**
-(the TV review read Core's ok green as off-palette there). `toneRole` in
+**Status colours on the game page** (the user's call, anygame.81): crimson
+only for attention (errors, conflicts, problems, the anti-cheat lock;
+`CRIMSON_TEXT` as words, `CRIMSON` as a fill); Core's success green
+`#6FA37F` (`CORE.ok` in Core's `corePalette.ts`) for success (*Up to date*,
+*Ready · PCSX2*, *Load order OK*, an installed OptiScaler); warnings grey
+(the hint colour: *Updates waiting*, a setting that is off or cannot be read,
+the crash offer, the cheat warning); neutral text steel. **Never amber on the
+Mods tab or card.** The *N updates* chip stays crimson. `toneRole` in
 `forgeRules.ts` maps a tone to its role and `ROLE_COLOR` in `ModsLook.tsx` to
 its colour, so changing a role's colour is one line.
 

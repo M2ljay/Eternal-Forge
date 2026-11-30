@@ -102,22 +102,35 @@ Both pages now render the same pieces from `src/ModsLook.tsx` (`ModsRoot`,
   bar on the card), never an outline ring; Core UI strips rings and
   pseudo-element edges from focused elements, so the accent is the element's
   own inset shadow.
-- **Status colours:** crimson for attention, steel for everything else
-  (success included) and hint for secondary text; no green and no amber on
-  the game page (`toneRole`).
+- **Status colours** (anygame.81, the user's call): crimson only for
+  attention, Core's success green for success (*Ready · PCSX2*), warnings
+  grey, neutral steel; never amber (`toneRole`).
 - **From the TV photos of .79:** the Steam pane no longer turns light blue
   while something in it has focus (Steam's focus-within band is cleared, the
   pane stays gunmetal) and focus has no ring; on the ROM page the source and
   link buttons are a grid that fits the width (no more four wide light-blue
   buttons), *can't be read* is a hint rather than an orange warning, a
   failure such as a CHD that cannot be decoded is one plain sentence
-  (*PCSX2 game file: the image could not be decoded.*) with the full text
+  (*Cheats and patches (.pnach): PCSX2 names these by the boot executable's
+  CRC, which could not be read.*) with the full text
   behind **Details**, and nothing on the tab can push it past the screen (the
   long line had pushed the platform name off the right edge).
 - **Core's values:** Core publishes no card or text tokens
   (`window[Symbol.for("core.gameView")]` holds the play bar's layout,
   `core.ui.classMaps` class names only), so the card reads Core's
   `--core-radius-float` and everything else is the measured default.
+
+anygame.81 also clears the test failures that predated .80: two unused
+imports (`main.py`, `tests/test_gamebanana.py`); two `tests/nav.test.mjs`
+checks that had drifted from the code (the installed mod's warning is still
+read when the page opens, further down the same callback; the framework
+button's guard moved into `runInstallFramework`, which the click handler
+calls after the warning); `test:experimental` compiled `games.ts` with
+classic module resolution, so `api.ts`'s `@decky/api` import could not be
+found (`--moduleResolution node`); and the NieR texture pack and slow-mirror
+tests read the machine's real free disk space, so they failed wherever less
+than Settings' 5 GB minimum was free (they now report 1 TB free; the space
+guards keep their own tests). No plugin behaviour changed in those fixes.
 
 Nothing else changed: the tab's id (`forge-mods` on Steam pages,
 `forge.mods` / `forge.mods.card` and orders 25 / 20 on ROM pages), the

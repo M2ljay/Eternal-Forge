@@ -490,7 +490,7 @@ function ModsCard({ appId, view }: { appId: number; view: "card" | "tab" }) {
                   );
                 case "offer":
                   return (
-                    <Line key={kind} label="Crashes" text="Closed early twice since its mods changed" color={ROLE_COLOR.attention}>
+                    <Line key={kind} label="Crashes" text="Closed early twice since its mods changed" color={ROLE_COLOR.warning}>
                       <Button primary disabled={busy} onClick={offerRestore}>
                         Restore...
                       </Button>
@@ -541,7 +541,7 @@ function ModsCard({ appId, view }: { appId: number; view: "card" | "tab" }) {
                       text={
                         <>
                           {saveLine.text}
-                          {saveLine.failed && <span style={{ color: ROLE_COLOR.attention }}> · {saveLine.failed}</span>}
+                          {saveLine.failed && <span style={{ color: ROLE_COLOR.warning }}> · {saveLine.failed}</span>}
                         </>
                       }
                     >

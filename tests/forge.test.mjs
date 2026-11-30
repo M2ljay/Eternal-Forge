@@ -518,17 +518,17 @@ test("square panes and buttons, the float radius only on the card, focus a lift 
   assert.equal(CARD_FACE.slotInsetPx, 4);
 });
 
-test("status colours: crimson for attention, steel and hint otherwise (no green, no amber)", () => {
-  assert.equal(toneRole("warn"), "attention", "updates waiting, a setting off");
+test("status colours: crimson for attention, Core's green for success, warnings grey, never amber", () => {
+  assert.equal(toneRole("warn"), "warning", "updates waiting, a setting off: grey");
   assert.equal(toneRole("error"), "attention");
-  assert.equal(toneRole("amber"), "attention", "no amber on the game page");
+  assert.equal(toneRole("amber"), "warning", "no amber on the game page");
   assert.equal(toneRole("crimson"), "attention");
   assert.equal(toneRole("ok"), "success");
   assert.equal(toneRole("steel"), "neutral");
   assert.equal(toneRole("hint"), "hint");
   const look = read("ModsLook.tsx");
-  assert.match(look, /attention: CRIMSON_TEXT,\s*success: STEEL,\s*neutral: STEEL,\s*hint: STEEL_MUTED,/);
-  assert.ok(!/\bGREEN\b|\bAMBER\b/.test(readCode("ModsLook.tsx")));
+  assert.match(look, /attention: CRIMSON_TEXT,\s*success: GREEN,\s*warning: STEEL_MUTED,\s*neutral: STEEL,\s*hint: STEEL_MUTED,/);
+  assert.ok(!/\bAMBER\b/.test(readCode("ModsLook.tsx")));
   assert.match(look, /forge-chip-attention \{ background: \$\{CRIMSON\}; color: \$\{WHITE\}; \}/, "the updates chip is crimson");
   assert.match(look, /<Chip text=\{text\} role="attention" \/>/);
 });
@@ -667,8 +667,8 @@ test("nothing on the tab can grow past the screen: width-bound root, wrapping ac
   assert.ok(!/flexWrap: "wrap"/.test(rom), "the ROM tab's buttons are in grids");
   assert.match(rom, /<ButtonRow>\s*\{links\.map/, "links are a grid too");
   assert.ok(!/line\(`\$\{t\.label\}: \$\{failure/.test(rom), "a failure is never a raw one-liner");
-  assert.match(rom, /<StatusText key=\{o\.label\} text=/, "Not offered reasons are plain sentences");
-  assert.match(rom, /color=\{setting\.state === "off" \? ATTENTION : STEEL_MUTED\}/, "only an off setting wants attention");
+  assert.match(rom, /<StatusText key=\{o\.label\} prefix=\{o\.label\} text=\{o\.reason\}/, "Not offered reasons are plain sentences");
+  assert.match(rom, /color=\{WARNING\}/, "a setting that is off or unreadable is a grey warning");
   const look = read("ModsLook.tsx");
   assert.match(look, /<StatusText text=\{status\.text\} color=\{ROLE_COLOR\[status\.role\]\} \/>/, "the summary's status line");
   assert.match(look, /\{plainError\(status\.text\)\.text\}/, "the card shows the plain sentence only");
@@ -683,6 +683,10 @@ test("long errors become one plain sentence, the rest behind Details", () => {
   const p = plainError(long);
   assert.ok(p.text.length <= PLAIN_ERROR_MAX + 1, p.text);
   assert.equal(p.detail, long);
+  // The line from the TV photo (Not offered, PCSX2, a CHD it cannot decode).
+  const crc = "PCSX2 names these by the boot executable's CRC, which could not be read: the image could not be decoded: unsupported CHD codec b'cdzs'";
+  assert.equal(plainError(crc).text, "PCSX2 names these by the boot executable's CRC, which could not be read.");
+  assert.equal(plainError("Cheats and patches (.pnach) are named by CRC").text, "Cheats and patches (.pnach) are named by CRC", "a bracket is not a cut");
   assert.deepEqual(plainError(""), { text: "" });
   assert.deepEqual(plainError(undefined), { text: "" });
 });

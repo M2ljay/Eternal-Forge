@@ -1,7 +1,7 @@
 // The experimental (any-game) registry in games.ts: curated games always win,
 // experimental ones count only while the switch is on, and managedGames()
 // is what update checks and My Mods iterate.
-//   tsc src/games.ts --outDir .test-build --module es2020 --target es2020 --skipLibCheck --declaration false
+//   tsc src/games.ts --outDir .test-build --module es2020 --moduleResolution node --target es2020 --skipLibCheck --declaration false
 //   node --test tests/experimental.test.mjs
 import assert from "node:assert/strict";
 import test from "node:test";

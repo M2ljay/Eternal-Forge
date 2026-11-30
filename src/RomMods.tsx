@@ -201,7 +201,7 @@ class RomBoundary extends Component<{ children: ReactNode }, { failed: boolean }
   }
 }
 
-const ATTENTION = ROLE_COLOR.attention;
+const WARNING = ROLE_COLOR.warning;
 const SUCCESS = ROLE_COLOR.success;
 
 /** One line of text, cut with an ellipsis (ModsLook's TEXT). */
@@ -332,7 +332,7 @@ function confirmPreview(p: ModPreview, entry: string): Promise<boolean> {
         {p.destination && <div style={{ color: STEEL_MUTED }}>Into {p.destination}</div>}
         {p.stripped_folder && <div style={{ color: STEEL_MUTED }}>Its top folder {p.stripped_folder} is the game's own, so its contents go straight in.</div>}
         {(p.replace_count ?? 0) > 0 ? (
-          <div style={{ color: ATTENTION }}>
+          <div style={{ color: WARNING }}>
             Replaces {p.replace_count} existing file{p.replace_count === 1 ? "" : "s"}; they are moved to The Collector's backup
             folder first{p.backup_root ? ` (${p.backup_root})` : ""}.
           </div>
@@ -340,7 +340,7 @@ function confirmPreview(p: ModPreview, entry: string): Promise<boolean> {
           <div style={{ color: SUCCESS }}>Replaces nothing.</div>
         )}
         {writes.slice(0, 8).map((w) => (
-          <div key={w.path} style={{ color: w.replaces ? ATTENTION : FORGE_STEEL, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+          <div key={w.path} style={{ color: w.replaces ? WARNING : FORGE_STEEL, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
             {w.replaces ? "replaces " : ""}
             {w.path}
           </div>
@@ -1045,7 +1045,7 @@ function RomModsTab({ ctx }: { ctx: RomPageContext }) {
     return (
       <Line
         text={setting.state === "off" ? `${setting.label} is off: these won't load until it is on.` : `${setting.label}: can't be read`}
-        color={setting.state === "off" ? ATTENTION : STEEL_MUTED}
+        color={WARNING}
       >
         {setting.state === "off" && setting.can_enable && b?.enableSetting ? (
           <Btn disabled={busy} onClick={() => enableSetting(targetId, setting, cheats)}>
@@ -1077,7 +1077,7 @@ function RomModsTab({ ctx }: { ctx: RomPageContext }) {
       const ans = st.builtins?.[t.target_id];
       if (!ans) continue;
       if (!isOk(ans)) {
-        if (group === "cheats") rows.push(<StatusText key={`${t.target_id}-err`} text={`${t.label}: ${failure(ans).message}`} color={STEEL_MUTED} title={t.label} />);
+        if (group === "cheats") rows.push(<StatusText key={`${t.target_id}-err`} prefix={t.label} text={failure(ans).message} color={STEEL_MUTED} title={t.label} />);
         continue;
       }
       const list = ans as BuiltinsList;
@@ -1269,7 +1269,7 @@ function RomModsTab({ ctx }: { ctx: RomPageContext }) {
 
       {showCheats && (
         <Pane title="Cheats">
-          {(groups.cheatFiles.length > 0 || cheatRows.length > 0) && <Note color={ATTENTION}>{warning}</Note>}
+          {(groups.cheatFiles.length > 0 || cheatRows.length > 0) && <Note color={WARNING}>{warning}</Note>}
           {groups.cheatFiles.map((t) => (
             <Focusable key={t.target_id} flow-children="column" style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
               {line(`${t.label}${t.file_name ? ` · saved as ${t.file_name}` : ""}`, STEEL_MUTED)}
@@ -1304,7 +1304,7 @@ function RomModsTab({ ctx }: { ctx: RomPageContext }) {
       {omitted.length > 0 && (
         <Pane title="Not offered">
           {omitted.map((o) => (
-            <StatusText key={o.label} text={`${o.label}: ${o.reason}`} color={STEEL_MUTED} title={o.label} />
+            <StatusText key={o.label} prefix={o.label} text={o.reason} color={STEEL_MUTED} title={o.label} />
           ))}
         </Pane>
       )}
