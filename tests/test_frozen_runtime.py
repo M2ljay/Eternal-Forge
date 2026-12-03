@@ -19,6 +19,20 @@ CHILD = textwrap.dedent(r'''
     # Registered at import time rather than shipped as files (collections
     # aliases _collections_abc into sys.modules).
     have |= {"collections.abc"}
+    # Compiled into python3XX.dll in CPython's Windows builds (PC/config.c), so
+    # absent from the file listing yet always importable on Decky's Windows
+    # Python. A Linux interpreter may ship some of them as separate extension
+    # modules (setup-python's _blake2), which must not count as missing.
+    have |= {
+        "_abc", "_ast", "_bisect", "_blake2", "_codecs", "_codecs_cn", "_codecs_hk", "_codecs_iso2022",
+        "_codecs_jp", "_codecs_kr", "_codecs_tw", "_collections", "_contextvars", "_csv", "_datetime",
+        "_functools", "_heapq", "_hmac", "_imp", "_io", "_json", "_locale", "_lsprof", "_md5",
+        "_multibytecodec", "_opcode", "_operator", "_pickle", "_random", "_sha1", "_sha2", "_sha3",
+        "_signal", "_sre", "_stat", "_statistics", "_string", "_struct", "_symtable", "_thread",
+        "_tokenize", "_tracemalloc", "_typing", "_warnings", "_weakref", "_winapi", "array", "atexit",
+        "binascii", "cmath", "errno", "faulthandler", "gc", "itertools", "marshal", "math", "mmap",
+        "msvcrt", "nt", "time", "winreg", "zlib",
+    }
     std = set(sys.stdlib_module_names)
     import importlib.machinery, sysconfig
     stdlib_dirs = tuple(os.path.realpath(sysconfig.get_path(k)) + os.sep for k in ("stdlib", "platstdlib"))
