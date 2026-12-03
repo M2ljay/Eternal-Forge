@@ -52,7 +52,8 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - run: pnpm install --frozen-lockfile
-      - run: python -m pip install --quiet pyflakes
+      # aiohttp is supplied by Decky at runtime; the frozen-import tests need it on the runner.
+      - run: python -m pip install --quiet pyflakes aiohttp
       - name: Check
         run: pnpm run check
       - name: Build bundle
