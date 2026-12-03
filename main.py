@@ -65,6 +65,7 @@ vr_setup = _guarded_import("vr_setup")
 vr_feed = _guarded_import("vr_feed")
 gamebanana = _guarded_import("gamebanana")
 forge_helpers = _guarded_import("forge_helpers")
+legacy_migration = _guarded_import("legacy_migration")
 
 def _steam_root() -> str:
     """Steam's install folder. On Windows the registry says where it is;
@@ -3299,6 +3300,72 @@ def _pick_main_file(file_list: list, avoid_keywords: list = ()):
 
 
 NXM_QUEUE_NAME = "nxm-queue.log"
+
+
+# ---- First start in eternal-forge: the old "Nexus Mods" folders ------------------
+# legacy_migration is imported with the other py_modules (_guarded_import), so a
+# half-copied install still starts; _copy_legacy_folders then reports an error.
+
+
+def _copy_legacy_folders() -> dict:
+    """Copy settings, data and logs from the old "Nexus Mods" folders once (never raises)."""
+    def note(message: str) -> None:
+        try:
+            decky.logger.info(message)
+        except Exception:  # noqa: BLE001
+            pass
+    try:
+        return legacy_migration.migrate_legacy_folders(
+            getattr(decky, "DECKY_PLUGIN_SETTINGS_DIR", ""), getattr(decky, "DECKY_PLUGIN_RUNTIME_DIR", ""),
+            getattr(decky, "DECKY_PLUGIN_LOG_DIR", ""), log=note)
+    except Exception as e:  # noqa: BLE001
+        note(f"legacy folder copy failed: {type(e).__name__}")
+        return {"status": "error"}
+
+
+def _legacy_runtime_dirs() -> list:
+    """The old installs' data folders (siblings of this plugin's data folder)."""
+    runtime = getattr(decky, "DECKY_PLUGIN_RUNTIME_DIR", "") or ""
+    if not runtime:
+        return []
+    parent = os.path.dirname(os.path.abspath(runtime))
+    return [os.path.join(parent, name) for name in legacy_migration.LEGACY_FOLDER_NAMES]
+
+
+def _points_at_legacy_runtime(text: str) -> bool:
+    folded = os.path.normcase(text or "")
+    return any(os.path.normcase(d + os.sep) in folded for d in _legacy_runtime_dirs())
+
+
+def _registered_nxm_command() -> str:
+    """The nxm:// handler's command (Windows) or desktop entry (Linux); "" when none."""
+    try:
+        if sys.platform == "win32":
+            import winreg  # noqa: PLC0415
+
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, _NXM_WIN_KEY + r"\shell\open\command") as k:
+                return str(winreg.QueryValueEx(k, "")[0] or "")
+        desktop = os.path.join(decky.DECKY_USER_HOME, ".local", "share", "applications",
+                               "nexus-mods-decky-nxm.desktop")
+        if os.path.isfile(desktop):
+            with open(desktop, encoding="utf-8", errors="replace") as f:
+                return f.read()
+    except Exception:  # noqa: BLE001 - no handler
+        pass
+    return ""
+
+
+async def _repoint_legacy_nxm_handler(plugin) -> None:
+    """An nxm:// handler registered from the old folder writes its queue there:
+    register it again from this folder, once, so links reach this install.
+    The old relay script is left where it is (copy-only migration)."""
+    try:
+        command = await asyncio.to_thread(_registered_nxm_command)
+        if command and _points_at_legacy_runtime(command):
+            result = await plugin.register_nxm_handler()
+            decky.logger.info(f"nxm handler moved to this install's folder: {bool(result.get('ok'))}")
+    except Exception as e:  # noqa: BLE001 - a link handler never blocks startup
+        decky.logger.warning(f"nxm handler check failed: {type(e).__name__}")
 _NXM_WIN_KEY = r"Software\Classes\nxm"
 
 
@@ -34840,6 +34907,9 @@ query CollectionInstructions($slug: String!) {
         update is offered.
         """
         current = APP_VERSION
+        if _core_manages_updates():
+            return {"ok": True, "current": current, "update_available": False,
+                    "managed_by": "core", "message": CORE_MANAGED_MESSAGE}
         # `force` is for somebody who has deliberately opened the Updates
         # page. The panel's own passive check uses the cache, because it
         # runs every time the panel opens.
@@ -36093,7 +36163,14 @@ query CollectionInstructions($slug: String!) {
 
     # ---- Lifecycle ---------------------------------------------------------
 
+    async def _migration(self):
+        # Decky runs this before _main. _main repeats it: a no-op once the
+        # marker exists, and the copy for a loader that skips _migration.
+        await asyncio.to_thread(_copy_legacy_folders)
+
     async def _main(self):
+        await asyncio.to_thread(_copy_legacy_folders)
+        await _repoint_legacy_nxm_handler(self)
         decky.logger.info("Forge plugin loaded")
         self._tool_watcher = asyncio.get_running_loop().create_task(_watch_tool_games())
         self._reapply_watcher = asyncio.get_running_loop().create_task(_watch_reapply())
@@ -36996,21 +37073,52 @@ class _ForkUpdateCache:
     data = None
 
 
+# Eternal Core installs and updates Forge from the GitHub releases of
+# M2ljay/Eternal-Forge (Eternal-Forge-<version>.zip and its .sha256). Where Core
+# is installed, Forge never offers or stages an update itself. Core's installer
+# writes this per-user uninstall key ("Playhub" is Core's internal identifier)
+# with the publisher "Eternal".
+CORE_UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Playhub"
+CORE_PUBLISHER = "Eternal"
+CORE_MANAGED_MESSAGE = "Core installs and updates Forge. Update or reinstall it from Core."
+
+
+def _core_manages_updates() -> bool:
+    """True when Eternal Core is installed for this Windows user. Never raises."""
+    if sys.platform != "win32":
+        return False
+    try:
+        import winreg  # noqa: PLC0415 - Windows-only stdlib module
+
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, CORE_UNINSTALL_KEY) as key:
+            publisher, _kind = winreg.QueryValueEx(key, "Publisher")
+        return str(publisher or "").strip() == CORE_PUBLISHER
+    except Exception:  # noqa: BLE001 - no key, no Core
+        return False
+
+
 def _wrap_plugin_update() -> None:
-    """A fork build takes its updates from the fork, never the store."""
+    """A fork build takes its updates from the fork, never the store.
+
+    Since 1.22.0 the version carries no "-anygame" marker, so this no longer
+    asks the version whether it is the fork: it always is. Under Core there
+    is no plugin update at all (Core is the updater). Upstream's store
+    lookups stay reachable as _store_fetch_plugin_update and
+    _store_fetch_plugin_release_notes (tests; never called by the fork)."""
     global _fetch_plugin_update, _fetch_plugin_release_notes
-    store, store_notes = _fetch_plugin_update, _fetch_plugin_release_notes
+    global _store_fetch_plugin_update, _store_fetch_plugin_release_notes
+    _store_fetch_plugin_update, _store_fetch_plugin_release_notes = _fetch_plugin_update, _fetch_plugin_release_notes
 
     async def fetch(force: bool = False) -> dict:
-        if "anygame" not in APP_VERSION:
-            return await store(force)
+        if _core_manages_updates():
+            return {}
         newest = await _fetch_fork_update(force)
         return {k: newest[k] for k in ("version", "hash", "artifact")} if newest else {}
 
     async def notes(version: str) -> str:
         fork = _ForkUpdateCache.data
-        if "anygame" not in APP_VERSION or not fork or fork.get("version") != version:
-            return await store_notes(version)
+        if not fork or fork.get("version") != version:
+            return ""
         return fork.get("notes") or ""
 
     _fetch_plugin_update, _fetch_plugin_release_notes = fetch, notes
@@ -39455,6 +39563,8 @@ async def _get_reinstall_target(self) -> dict:
     newest can still be reinstalled. If neither names this version, the
     newest is offered instead, saying so.
     """
+    if _core_manages_updates():
+        return {"ok": False, "managed_by": "core", "message": CORE_MANAGED_MESSAGE}
     snap = _INTEGRITY.snapshot() if _INTEGRITY is not None else {}
     version = snap.get("version") or APP_VERSION
     if not re.fullmatch(r"[0-9][0-9A-Za-z.\-]{0,40}", version or ""):

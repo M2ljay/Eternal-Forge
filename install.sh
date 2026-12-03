@@ -28,8 +28,10 @@ API_KEY="${1:-}"
 
 REPO="RedRanger14/decky-nexus"
 # The plugin FOLDER (package.json "pluginFolder"), which is also the settings
-# folder. Not the displayed name, which is "Forge" since the rename.
-PLUGIN="Nexus Mods"
+# folder. Not the displayed name, which is "Forge" since the rename. It was
+# "Nexus Mods" before the Eternal release (1.22.0); Forge copies that folder's
+# settings, data and logs on its first start (py_modules/legacy_migration.py).
+PLUGIN="eternal-forge"
 PLUGIN_DIR="$HOME/homebrew/plugins"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
@@ -183,7 +185,7 @@ if [ -n "$API_KEY" ]; then
     # are owned by the user, survive updates, and an update never touches
     # them. Also means this works before the plugin has ever been opened.
     # Named after the plugin, because that is what Decky names it: the
-    # plugin folder is "Nexus Mods" and so is its settings folder. This said
+    # plugin folder is "eternal-forge" and so is its settings folder. This said
     # "Nexus-Mods" - the hyphenated name used by the DEV deploy script - so
     # the key was written correctly to a directory the plugin never reads,
     # and Michael got an empty key field three runs in a row.

@@ -12,10 +12,15 @@
 # The zip carries forge-manifest.json (path, size, sha256 of every file),
 # stored first; the backend checks the installed copy against it at start.
 #
-# The zip holds ONE folder, package.json's "pluginFolder" ("Nexus Mods"),
-# while plugin.json's name is "Forge". Decky keys settings, data and logs by
-# that folder, so keeping it is what keeps the user's API key and mod state
-# across the rename. tools/checkzip.py refuses a zip that gets this wrong.
+# Also writes, for Core (GitHub release assets, .github/workflows/eternal-release.yml):
+#   Eternal-Forge-<version>.zip         the same bytes again
+#   Eternal-Forge-<version>.zip.sha256  "<hex>  <zip name>"
+#
+# The zip holds ONE folder, package.json's "pluginFolder" ("eternal-forge"
+# since 1.22.0; "Nexus Mods" before), while plugin.json's name is "Forge".
+# Decky keys settings, data and logs by that folder; Forge copies the old
+# "Nexus Mods" folders once on first start (py_modules/legacy_migration.py).
+# tools/checkzip.py refuses a zip that gets the folder or name wrong.
 set -e
 OUT=${1:?usage: make_release.sh OUT_DIR [notes]}
 NOTES=${2:-}
@@ -43,6 +48,9 @@ VERSION=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['versio
 HASH=$(sha256sum "$OUT/Nexus-Mods.zip" | cut -d' ' -f1)
 PINNED_ZIP="Nexus-Mods-$VERSION.zip"
 cp "$OUT/Nexus-Mods.zip" "$OUT/$PINNED_ZIP"
+ETERNAL_ZIP="Eternal-Forge-$VERSION.zip"
+cp "$OUT/Nexus-Mods.zip" "$OUT/$ETERNAL_ZIP"
+(cd "$OUT" && sha256sum "$ETERNAL_ZIP" > "$ETERNAL_ZIP.sha256")
 PINNED_ARTIFACT="https://raw.githubusercontent.com/M2ljay/Eternal-Forge/release/$PINNED_ZIP"
 python3 - "$OUT" "$VERSION" "$HASH" "$NOTES" "$ARTIFACT" "$PINNED_ARTIFACT" <<'PY'
 import json, os, sys

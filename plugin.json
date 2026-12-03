@@ -1,6 +1,6 @@
 {
   "name": "Forge",
-  "author": "Michael Finney",
+  "author": "M2ljay (Eternal), based on decky-nexus by Michael Finney (RedRanger14)",
   "flags": ["debug"],
   "api_version": 1,
   "publish": {

@@ -27,7 +27,7 @@ import forge_integrity
 HERE = os.path.dirname(os.path.abspath(__file__))
 GUARDED = ["experimental_games", "reloaded_ii", "xenoverse2", "reshade_setup", "kingdom_hearts",
            "archive_peek", "gta_img", "memoria", "re_engine", "installers", "generic_loaders",
-           "vr_setup", "vr_feed", "gamebanana", "forge_helpers"]
+           "vr_setup", "vr_feed", "gamebanana", "forge_helpers", "legacy_migration"]
 
 
 def run(coro):
@@ -156,7 +156,7 @@ class StartsWhenAModuleWillNot(unittest.TestCase):
 
     def _copy(self):
         root = tempfile.mkdtemp(dir=TEST_ROOT)
-        dst = os.path.join(root, "Nexus Mods")
+        dst = os.path.join(root, "eternal-forge")
         shutil.copytree(os.path.join(REPO_ROOT, "py_modules"), os.path.join(dst, "py_modules"),
                         ignore=shutil.ignore_patterns("__pycache__"))
         for f in ("main.py", "package.json", "plugin.json"):
@@ -203,7 +203,7 @@ class StartsWhenAModuleWillNot(unittest.TestCase):
                         "mod._INTEGRITY.import_failures\n"
                         "assert mod._INTEGRITY.status == 'broken', mod._INTEGRITY.snapshot()\n"
                         "r = asyncio.new_event_loop().run_until_complete(mod.Plugin().get_install_integrity())\n"
-                        "assert r['status'] == 'broken' and r['label'].startswith('anygame.'), r\n"))
+                        "assert r['status'] == 'broken' and r['label'] == r['expected_version'], r\n"))
                     with open(path, "wb") as f:
                         f.write(body)
 

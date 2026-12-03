@@ -1,7 +1,7 @@
 {
-  "name": "decky-nexus",
-  "version": "1.21.40-anygame.83",
-  "pluginFolder": "Nexus Mods",
+  "name": "eternal-forge",
+  "version": "1.22.0",
+  "pluginFolder": "eternal-forge",
   "description": "Browse, install and manage Nexus Mods for the game you are playing, from Gaming Mode on a controller. Unofficial Decky Loader plugin.",
   "type": "module",
   "scripts": {
@@ -36,7 +36,19 @@
     "bazzite",
     "modding"
   ],
-  "author": "Michael Finney <michael.finney@nexusmods.com>",
+  "author": "M2ljay (Eternal), based on decky-nexus by Michael Finney (RedRanger14)",
+  "contributors": [
+    {
+      "name": "Michael Finney",
+      "email": "michael.finney@nexusmods.com",
+      "url": "https://github.com/RedRanger14/decky-nexus"
+    }
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/M2ljay/Eternal-Forge.git"
+  },
+  "homepage": "https://github.com/M2ljay/Eternal-Forge",
   "license": "BSD-3-Clause",
   "devDependencies": {
     "@decky/rollup": "^1.0.2",

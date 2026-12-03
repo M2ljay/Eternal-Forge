@@ -7,17 +7,37 @@ Windows (Steam Big Picture) support. The rest of this README is upstream's,
 with this fork's additions in the "Fork" section at the end. The licence is
 upstream's (see [License](#license)).
 
-Upstream base: **v1.21.40** (the part of the version before `-anygame`).
+Upstream base: **v1.21.40**. Fork builds were numbered `1.21.40-anygame.N`
+until anygame.83; the first Eternal release is **1.22.0** (see `CHANGELOG.md`).
+Maintained by M2ljay (Eternal) for Core.
 On Windows, upstream's Proton-only steps are skipped: no `WINEDLLOVERRIDES`
 are written into launch options (ReShade, proxy-dll mods, loaders), and the
 gamescope loader-console fix does nothing.
 
-Decky lists it as **Forge**. It still installs into the plugin folder
-`Nexus Mods`, because Decky keeps a plugin's settings (including the Nexus API
-key), data and logs under its folder name, so updating from a build called
-"Nexus Mods" keeps everything. Its updates come from the `release` branch of
-[M2ljay/Eternal-Forge](https://github.com/M2ljay/Eternal-Forge) (`update.json`
-and `Nexus-Mods.zip`, built by `tools/make_release.sh`).
+Decky lists it as **Forge**. Since 1.22.0 it installs into the plugin folder
+`eternal-forge` (before: `Nexus Mods`). Decky keeps a plugin's settings
+(including the Nexus API key), data and logs under its folder name, so on its
+first start in `eternal-forge` Forge copies the old `Nexus Mods` settings, data
+and logs once (`py_modules/legacy_migration.py`): it only copies (the old
+folders stay as they are), never overwrites anything already in the new
+folders, skips install scratch folders in `downloads/`, refuses up front if the
+copy would leave under 1 GB free, and records the result in
+`settings/eternal-forge/.eternal-forge-migration.json` (`done`, `none` or
+`partial`; `partial` is retried on the next start). An `nxm://` handler that
+was registered from the old folder is registered again from the new one.
+Steam launch options Forge wrote on Linux (the Bannerlord BLSE script, ME3)
+still name the old `data/Nexus Mods` folder, which keeps working because the
+copy leaves it in place.
+
+**Updates.** With Core installed (detected by the uninstall key Core writes,
+`HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\Playhub` with
+publisher `Eternal`), Core installs and updates Forge from the GitHub releases
+of [M2ljay/Eternal-Forge](https://github.com/M2ljay/Eternal-Forge/releases)
+(`Eternal-Forge-<version>.zip` and its `.sha256`, published by
+`.github/workflows/eternal-release.yml`), and Forge never offers an update or
+a reinstall itself. Without Core, its updates come from the `release` branch
+of M2ljay/Eternal-Forge (`update.json` and `Nexus-Mods.zip`, built by
+`tools/make_release.sh`, which also writes the release assets).
 
 Since anygame.67 each build also publishes `Nexus-Mods-<version>.zip` and
 `update-<version>.json` (kept on the branch), and its zip carries

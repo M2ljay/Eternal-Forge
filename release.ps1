@@ -24,7 +24,7 @@ $version = $pkg.version
 # than an error. Taken from plugin.json so the two cannot drift again.
 #
 # Since the rename to "Forge" the folder is package.json's "pluginFolder"
-# ("Nexus Mods"), not plugin.json's name: Decky keys settings by the folder.
+# ("eternal-forge" since 1.22.0, "Nexus Mods" before), not plugin.json's name: Decky keys settings by the folder.
 # tools/checkzip.py checks both below.
 $pluginDir = $pkg.pluginFolder
 if (-not $pluginDir) { throw "package.json has no pluginFolder" }

@@ -14529,9 +14529,9 @@ class TestPluginSelfUpdate(unittest.TestCase):
             with mock.patch.object(main.aiohttp, "ClientSession",
                                    lambda *a, **k: Session()):
                 first = loop.run_until_complete(
-                    main._fetch_plugin_release_notes("9.9.9"))
+                    main._store_fetch_plugin_release_notes("9.9.9"))
                 second = loop.run_until_complete(
-                    main._fetch_plugin_release_notes("9.9.9"))
+                    main._store_fetch_plugin_release_notes("9.9.9"))
         finally:
             loop.close()
             main._PLUGIN_NOTES_CACHE.clear()
@@ -17940,15 +17940,16 @@ class TestReleaseZipGate(unittest.TestCase):
         self.assertEqual(self.check(z, self.plugin_name, "9.9.9", self.folder), [])
 
     def test_the_rename_keeps_the_folder_that_holds_the_settings(self):
-        """Renamed to "Forge" in plugin.json, still unpacked into "Nexus Mods".
+        """Shown as "Forge" (plugin.json), unpacked into "eternal-forge".
 
         Decky v3.3.1 keys settings/data/logs by the plugin FOLDER
         (plugin/sandboxed_plugin.py: DECKY_PLUGIN_SETTINGS_DIR is
-        settings/<plugin_directory>), and the API key lives there. A zip
-        whose folder followed the new name would unpack into "Forge" and
-        start with no API key, no mod records and no restore points."""
+        settings/<plugin_directory>), and the API key lives there. The
+        folder is package.json's pluginFolder, "eternal-forge" since 1.22.0
+        (legacy_migration copies the old "Nexus Mods" folders once); a zip
+        whose folder followed the shown name would unpack into "Forge"."""
         self.assertEqual(self.plugin_name, "Forge")
-        self.assertEqual(self.folder, "Nexus Mods")
+        self.assertEqual(self.folder, "eternal-forge")
         renamed = self._zip(self._good_entries(top="Forge"), name="forge.zip")
         problems = self.check(renamed, self.plugin_name, "9.9.9", self.folder)
         self.assertTrue(any("top-level folder" in p for p in problems), problems)

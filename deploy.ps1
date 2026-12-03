@@ -46,7 +46,7 @@ $cfg = Get-Content $settingsPath -Raw | ConvertFrom-Json
 # loaded the plugin twice.
 #
 # Since the rename to "Forge" the folder is no longer plugin.json's name: it
-# is package.json's "pluginFolder" ("Nexus Mods"), because Decky keys the
+# is package.json's "pluginFolder" ("eternal-forge"; "Nexus Mods" before 1.22.0), because Decky keys the
 # settings directory (and so the API key) by the folder. See
 # tools/makestore.py plugin_folder.
 $packageJson = Get-Content (Join-Path $root "package.json") -Raw | ConvertFrom-Json
@@ -215,4 +215,4 @@ if ((-not $sudoPass) -or ($sudoPass -eq "ssap")) {
 $sudoPass | ssh -p $cfg.deckport -o ConnectTimeout=10 @keepAlive $target "tr -dc '[:print:]\n' | sudo -S -p '' sh /tmp/decky-nexus-remote.sh"
 if ($LASTEXITCODE -ne 0) { throw "remote install failed" }
 
-Write-Host "Done. Open the Quick Access Menu (...) -> plug icon -> Nexus Mods" -ForegroundColor Green
+Write-Host "Done. Open the Quick Access Menu (...) -> plug icon -> Forge" -ForegroundColor Green

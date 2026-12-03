@@ -92,9 +92,11 @@ export function isNewerVersion(current: string, latest: string): boolean {
  * Decky shows in the Quick Access Menu. utilities/install_plugin finds the
  * installed copy by this name (browser.py: find_plugin_folder), so it must
  * equal plugin.json's name or Decky installs beside it instead of updating.
- * The FOLDER the zip unpacks into is a different thing and stays "Nexus
- * Mods" (package.json pluginFolder): Decky keys settings, data and logs by
- * the folder, so the API key and mod state stay where they are. */
+ * The FOLDER the zip unpacks into is a different thing: package.json's
+ * pluginFolder, "eternal-forge" since 1.22.0 ("Nexus Mods" before, copied once
+ * by py_modules/legacy_migration.py). Decky keys settings, data and logs by
+ * the folder. Under Eternal Core this updater is off: Core installs and
+ * updates Forge (the backend never offers an update there). */
 export const PLUGIN_NAME = "Forge";
 
 /** Where this fork publishes its builds: the "release" branch of its own
