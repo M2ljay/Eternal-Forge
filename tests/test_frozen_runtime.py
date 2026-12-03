@@ -33,6 +33,11 @@ CHILD = textwrap.dedent(r'''
         "binascii", "cmath", "errno", "faulthandler", "gc", "itertools", "marshal", "math", "mmap",
         "msvcrt", "nt", "time", "winreg", "zlib",
     }
+    # POSIX counterparts of nt/msvcrt/_winapi that the host interpreter itself
+    # needs (asyncio -> subprocess -> _posixsubprocess on Linux). Plugin code
+    # reaching them would fail on Windows anyway.
+    have |= {"posix", "pwd", "grp", "fcntl", "termios", "resource", "syslog", "_posixsubprocess",
+             "_posixshmem", "select", "_scproxy", "posixpath"}
     std = set(sys.stdlib_module_names)
     import importlib.machinery, sysconfig
     stdlib_dirs = tuple(os.path.realpath(sysconfig.get_path(k)) + os.sep for k in ("stdlib", "platstdlib"))
