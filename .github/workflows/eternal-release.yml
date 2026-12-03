@@ -1,5 +1,7 @@
 # Eternal release: builds the Forge installer ZIP for Core and, when asked, publishes it.
-# - windows job: the same `pnpm run check` as CI (the checks disagree between Linux and Windows; see ci.yml).
+# - `pnpm run check` runs on Linux with Python 3.13 (Decky's frozen runtime is 3.14). The suite assumes Linux
+#   paths in places (Proton prefixes, .desktop handlers) and fails on a Windows runner, and on Python 3.11 its
+#   frozen-stdlib gate trips over hashlib's missing blake2 (both also seen in ci.yml before the Eternal release).
 # - release job: `pnpm run check`, the production build, then tools/make_release.sh builds the zip (single top
 #   folder eternal-forge, forge-manifest.json first, gated by tools/checkzip.py) as Eternal-Forge-<version>.zip
 #   plus Eternal-Forge-<version>.zip.sha256, kept as a workflow artifact.
@@ -25,26 +27,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  windows:
-    runs-on: windows-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 10
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-      - run: pnpm install --frozen-lockfile
-      - run: python -m pip install --quiet pyflakes
-      - run: pnpm run check
-
   release:
-    needs: windows
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -57,7 +40,7 @@ jobs:
           version: 10
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: "3.13"
 
       - name: Read version
         id: version
