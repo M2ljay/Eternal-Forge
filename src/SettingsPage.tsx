@@ -406,6 +406,13 @@ export function SettingsPage() {
               busy the whole time instead: downloading ahead is where the
               speed comes from.
             </div>
+            {/* Forge 1.22.1: the notice the QAM header used to carry ("unofficial
+                beta"), here in plain words. */}
+            <div data-forge-unofficial="" style={{ fontSize: "12px", opacity: 0.55, lineHeight: 1.5 }}>
+              Forge is a community plugin, still in beta. It is not an official
+              Nexus Mods product: please report problems to Forge, not to Nexus
+              Mods support.
+            </div>
           </>
         )}
       </Scroller>

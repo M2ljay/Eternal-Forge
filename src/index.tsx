@@ -4646,12 +4646,11 @@ function VersionBadge() {
         padding: "0 16px",
       }}
     >
-      {/* "Unofficial" belongs where the user actually looks, not only in a
-          README they will never open. Michael works at Nexus Mods, which
-          makes this a necessity rather than modesty: nothing here is an
-          official product and nobody should take a bug to their support
-          team. "beta" sets the expectation in the same breath. */}
-      v{version} · unofficial beta
+      {/* Forge 1.22.1 (Core's design rules: no plumbing in the header): the
+          version alone. The "not an official Nexus Mods product" notice
+          moved to the foot of Forge's settings page, where it still sits in
+          front of the user, and stays first in the README. */}
+      v{version}
     </div>
   );
 }

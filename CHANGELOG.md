@@ -3,6 +3,12 @@
 Forge's earlier builds are described commit by commit (`1.21.40-anygame.N`).
 From here on each GitHub release of M2ljay/Eternal-Forge has a section.
 
+## 1.22.1
+
+- Quick Access header: the version alone (was `v1.22.0 · unofficial beta`). The
+  notice that Forge is unofficial and in beta now sits at the foot of Forge's
+  settings page, in plain words, and stays first in the README.
+
 ## 1.22.0
 
 First Eternal release, for Core. Version mapping: **1.22.0 follows

@@ -280,7 +280,8 @@ which is normal. Then install Decky, then come back here.
    Quick Access Menu (the **...** button) -> the **plug** icon -> **Nexus
    Mods**.
 
-   The panel footer shows the version and the words `unofficial beta`. If your
+   The panel shows the version at the top (the unofficial-beta notice is at the
+   foot of Forge's settings page). If your
    game is supported and installed, it will already have found it, and your
    key is already in place.
 
