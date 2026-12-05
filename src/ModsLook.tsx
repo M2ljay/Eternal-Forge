@@ -7,8 +7,12 @@
 // Core's palette and sizes: AMOLED black behind (the page's own, with Core's
 // stars), gunmetal panes, raised buttons, steel text, hint for secondary
 // text, crimson for the accent and for anything that wants attention.
-// Panes and buttons are square; the card is a floating thing and takes Core's
-// float radius (var(--core-radius-float), 10 px). Focus is a lift plus a
+// Corners follow Core's corner rule (Core 3.4.6, the radius tokens Core
+// publishes on the page): panes and the card take the float radius
+// (var(--core-radius-float), 8 px on Core), buttons and rows the control radius
+// (var(--core-r-control), 9 px), chips the small one (var(--core-r-small),
+// 4 px). 1.22.2 (Vonn's TV review: "boxes half square, half round"): panes and
+// buttons were square beside Core's rounded cards on the same page. Focus is a lift plus a
 // crimson accent: Core UI removes outline rings and pseudo-element edges on
 // focused elements, so the accent is the element's own inset bar.
 //
@@ -48,14 +52,16 @@ export const ROLE_COLOR: Record<ToneRole, string> = {
 
 const L = MODS_LOOK;
 const C = CARD_FACE;
-const FLOAT = "var(--core-radius-float, 10px)";
+const FLOAT = "var(--core-radius-float, 8px)";
+const CONTROL = "var(--core-r-control, 9px)";
+const SMALL = "var(--core-r-small, 4px)";
 const FOCUS = (sel: string) => `${sel}.gpfocus, ${sel}.gpfocuswithin, ${sel}:hover, ${sel}:focus-visible`;
 
 export const MODS_CSS = `
 .${MODS_ROOT} { display: flex; flex-direction: column; gap: ${L.gapPx}px; color: ${STEEL}; font-size: ${MODS_TEXT.value}px; line-height: 1.3; box-sizing: border-box; width: 100%; max-width: 100%; min-width: 0; overflow-x: clip; }
 .${MODS_ROOT} * { min-width: 0; box-sizing: border-box; }
 .${MODS_ROOT} .Panel.gpfocuswithin:not(.${PANE}):not(.${BTN}):not(.${ROW}) { background: transparent !important; }
-.${MODS_ROOT} .${PANE}, .${MODS_ROOT} .${PANE}.gpfocuswithin { display: flex; flex-direction: column; gap: ${L.gapPx}px; background: ${GUNMETAL} !important; border-radius: 0 !important; padding: ${L.panePadYPx}px ${L.panePadXPx}px; max-width: 100%; }
+.${MODS_ROOT} .${PANE}, .${MODS_ROOT} .${PANE}.gpfocuswithin { display: flex; flex-direction: column; gap: ${L.gapPx}px; background: ${GUNMETAL} !important; border-radius: ${FLOAT} !important; padding: ${L.panePadYPx}px ${L.panePadXPx}px; max-width: 100%; }
 .${GRID} { display: grid; grid-template-columns: repeat(auto-fit, minmax(${L.gridMinPx}px, 1fr)); gap: ${L.gapPx}px; }
 .${GRID} > .${BTN} { width: 100% !important; }
 .${ACTIONS} { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: ${L.gapPx}px; flex: 0 1 auto; max-width: 60%; }
@@ -67,7 +73,7 @@ export const MODS_CSS = `
   background: ${GUNMETAL_RAISED} !important;
   color: ${STEEL} !important;
   border: none !important;
-  border-radius: 0 !important;
+  border-radius: ${CONTROL} !important;
   box-shadow: none !important;
   outline: none !important;
   min-width: 0 !important;
@@ -95,7 +101,7 @@ ${FOCUS(`.${BTN}`)}, ${FOCUS(`.${ROW}`)} {
 ${FOCUS(`.${BTN}.forge-primary`)} { background: ${CRIMSON} !important; color: ${WHITE} !important; box-shadow: none !important; }
 .${BTN}:disabled, .${BTN}.Disabled, .${ROW}:disabled { opacity: 0.45; transform: none; }
 .${CHIP} {
-  display: inline-flex; align-items: center; height: 24px; padding: 0 8px; border-radius: 0; flex: 0 0 auto; white-space: nowrap;
+  display: inline-flex; align-items: center; height: 24px; padding: 0 8px; border-radius: ${SMALL}; flex: 0 0 auto; white-space: nowrap;
   font-size: ${MODS_TEXT.label}px; font-weight: 700; letter-spacing: ${L.labelTrackingPx}px; text-transform: uppercase;
   background: ${GUNMETAL_RAISED};
 }
@@ -130,15 +136,29 @@ ${FOCUS(`.${CARD}`)} {
   transform: translateY(-${L.liftPx}px);
 }
 .romm-ext-card:has(> .${CARD}) { display: flex; flex-direction: column; box-sizing: border-box; min-height: ${C.slotMinHeightPx}px; }
-.romm-ext-card > .${CARD} {
+/* 1.22.2 (Core 3.4.9 tour 24: a lighter square-cornered box inside The
+   Collector's rounded slot, inset 4 px at the top, left and bottom and cut off at
+   the right): The Collector paints every Decky button on its ROM page raised
+   with the control radius (.romm-core-page button.DialogButton:not([class*="romm-"]),
+   four classes, !important), and Steam's DialogButton layout zeroes the margin,
+   so the card kept neither its gunmetal, its corner nor the negative margin
+   that makes it cover the slot. The card in the slot is the slot: same fill,
+   same corner, edge to edge. ${CARD} is written twice to outrank the generic rule. */
+.romm-core-page .romm-ext-card > button.${CARD}.${CARD}.DialogButton,
+.romm-ext-card > .${CARD}.${CARD} {
   flex: 1 1 auto;
   width: calc(100% + ${2 * C.slotInsetPx}px) !important;
   min-height: 0;
-  margin: -${C.slotInsetPx}px;
+  margin: -${C.slotInsetPx}px !important;
   padding: ${C.slotPadYPx}px ${C.slotPadXPx}px !important;
   gap: ${C.slotGapPx}px;
   contain: size;
   overflow: hidden;
+  background: ${GUNMETAL} !important;
+  border-radius: inherit !important;
+}
+${FOCUS(`.romm-core-page .romm-ext-card > button.${CARD}.${CARD}.DialogButton`)}, ${FOCUS(`.romm-ext-card > .${CARD}.${CARD}`)} {
+  background: ${GUNMETAL_RAISED} !important;
 }
 .${CARD} .forge-card-label { font-size: ${C.label}px; font-weight: 600; letter-spacing: ${C.labelTrackingEm}em; text-transform: uppercase; color: ${STEEL_MUTED}; }
 .${CARD} .forge-card-value { font-size: ${C.value}px; font-weight: 600; color: ${WHITE}; line-height: 1; flex: 0 0 auto; }

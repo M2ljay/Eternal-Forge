@@ -3,6 +3,15 @@
 Forge's earlier builds are described commit by commit (`1.21.40-anygame.N`).
 From here on each GitHub release of M2ljay/Eternal-Forge has a section.
 
+## 1.22.2
+
+- Corners follow Core's corner rule: the Mods tab's panes and the card take Core's
+  float radius, buttons and rows the control radius, chips the small one (they
+  were square beside Core's rounded cards: "boxes half square, half round").
+- ROM page: the Mods card fills The Collector's rounded slot edge to edge in
+  gunmetal. The Collector's generic button style had painted it as a lighter
+  square box inset in the slot and cut off at the right.
+
 ## 1.22.1
 
 - Quick Access header: the version alone (was `v1.22.0 · unofficial beta`). The

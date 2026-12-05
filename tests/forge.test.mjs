@@ -491,19 +491,22 @@ test("one layout on both pages: Steam's tab and card and the ROM page's use Mods
   assert.ok(!/function Heading|width: "3px"/.test(rom), "headings are Pane titles");
 });
 
-test("square panes and buttons, the float radius only on the card, focus a lift plus crimson", () => {
+test("Core's corner rule: panes and the card on the float radius, buttons on the control radius, focus a lift plus crimson", () => {
   const css = modsCss();
   const rule = (sel) => {
     const at = css.indexOf(sel);
     assert.ok(at >= 0, sel);
     return css.slice(at, css.indexOf("}\n", at));
   };
-  assert.match(rule(".${MODS_ROOT} .${PANE}, .${MODS_ROOT} .${PANE}.gpfocuswithin {"), /background: \$\{GUNMETAL\} !important; border-radius: 0 !important;/,
+  assert.match(rule(".${MODS_ROOT} .${PANE}, .${MODS_ROOT} .${PANE}.gpfocuswithin {"), /background: \$\{GUNMETAL\} !important; border-radius: \$\{FLOAT\} !important;/,
     "gunmetal even while something inside has focus (TV: Steam's light-blue focus-within band)");
   assert.match(css, /\.Panel\.gpfocuswithin:not\(\.\$\{PANE\}\):not\(\.\$\{BTN\}\):not\(\.\$\{ROW\}\) \{ background: transparent !important; \}/);
-  assert.match(rule(".${BTN}, .${ROW} {"), /background: \$\{GUNMETAL_RAISED\} !important;[\s\S]*border-radius: 0 !important;/);
+  assert.match(rule(".${BTN}, .${ROW} {"), /background: \$\{GUNMETAL_RAISED\} !important;[\s\S]*border-radius: \$\{CONTROL\} !important;/);
   assert.match(rule(".${CARD} {\n"), /border-radius: \$\{FLOAT\} !important;/);
-  assert.match(read("ModsLook.tsx"), /const FLOAT = "var\(--core-radius-float, 10px\)";/);
+  assert.match(read("ModsLook.tsx"), /const FLOAT = "var\(--core-radius-float, 8px\)";/);
+  assert.match(read("ModsLook.tsx"), /const CONTROL = "var\(--core-r-control, 9px\)";/);
+  assert.match(read("ModsLook.tsx"), /const SMALL = "var\(--core-r-small, 4px\)";/);
+  assert.ok(!/border-radius: 0/.test(css), "nothing square (1.22.2: Core's corner rule)");
   const focus = rule("${FOCUS(`.${BTN}`)}, ${FOCUS(`.${ROW}`)} {");
   assert.match(focus, /transform: translateY\(-\$\{L\.liftPx\}px\);/, "a lift");
   assert.match(focus, /box-shadow: inset \$\{L\.accentPx\}px 0 0 \$\{CRIMSON\} !important;/, "a crimson bar");
@@ -514,7 +517,12 @@ test("square panes and buttons, the float radius only on the card, focus a lift 
   assert.ok(!/::after|::before/.test(css), "no pseudo-element edges (Core UI removes them on focus)");
   assert.ok(!/outline: \d/.test(css), "no outline ring");
   // In The Collector's slot the card covers the slot's padding, so focus fills it.
-  assert.match(rule(".romm-ext-card > .${CARD} {"), /margin: -\$\{C\.slotInsetPx\}px;/);
+  // 1.22.2 (Core 3.4.9 tour 24): The Collector's generic button rule and Steam's zero margin are outranked, so the card
+  // in the slot is the slot (gunmetal, the slot's corner, edge to edge).
+  const slot = rule(".romm-core-page .romm-ext-card > button.${CARD}.${CARD}.DialogButton,");
+  assert.match(slot, /margin: -\$\{C\.slotInsetPx\}px !important;/);
+  assert.match(slot, /background: \$\{GUNMETAL\} !important;/);
+  assert.match(slot, /border-radius: inherit !important;/);
   assert.equal(CARD_FACE.slotInsetPx, 4);
 });
 
@@ -713,7 +721,7 @@ test("the ROM card: status wraps to two lines, the X prompt on its own line, as 
     assert.ok(at >= 0, sel);
     return css.slice(at, css.indexOf("}\n", at));
   };
-  const slot = rule(".romm-ext-card > .${CARD} {");
+  const slot = rule(".romm-ext-card > .${CARD}.${CARD} {");
   assert.match(slot, /flex: 1 1 auto;/, "fills the slot the row stretched");
   assert.match(slot, /contain: size;/, "its content never decides the row's height");
   assert.match(slot, /overflow: hidden;/);
