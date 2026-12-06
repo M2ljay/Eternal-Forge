@@ -36,6 +36,12 @@ export const CRIMSON_PRESSED = "#B01E31";
  * indicators keep CRIMSON. */
 export const CRIMSON_TEXT = "#EA5A68";
 
+// ---- Focus (Core 3.4.10's one focus standard, coreFocus.ts) ----------------
+/** The focused thing's fill: the power menu's focused row as the TV shows it. */
+export const FOCUS_FILL = "#4B545D";
+/** The focus bar and line: Core's crimson. */
+export const FOCUS_BAR = "#E0314A";
+
 // ---- Status -----------------------------------------------------------------
 /** Installed / enabled / up to date / connected. 5.8:1 on gunmetal. */
 export const GREEN = "#6FA37F";

@@ -12,9 +12,11 @@
 // (var(--core-radius-float), 8 px on Core), buttons and rows the control radius
 // (var(--core-r-control), 9 px), chips the small one (var(--core-r-small),
 // 4 px). 1.22.2 (Vonn's TV review: "boxes half square, half round"): panes and
-// buttons were square beside Core's rounded cards on the same page. Focus is a lift plus a
-// crimson accent: Core UI removes outline rings and pseudo-element edges on
-// focused elements, so the accent is the element's own inset bar.
+// buttons were square beside Core's rounded cards on the same page. Focus is
+// Core's one focus standard (coreFocus.ts): buttons and chips take the line
+// underneath, rows and the card the bar on the left, a primary button keeps its
+// crimson and takes a white line. No lift. 1.22.3: the bar was an inset
+// box-shadow, which bent into a crescent on the rounded buttons.
 //
 // Core publishes no card or text tokens (window[Symbol.for("core.gameView")]
 // carries the play bar's layout only); the float radius is read from its CSS
@@ -24,6 +26,7 @@ import type { CSSProperties, ReactNode } from "react";
 
 import { CARD_FACE, MODS_LOOK, MODS_TEXT, ToneRole, plainError, updatesChip } from "./forgeRules";
 import { CRIMSON, CRIMSON_TEXT, GREEN, GUNMETAL, GUNMETAL_RAISED, STEEL, STEEL_MUTED, WHITE } from "./palette";
+import { currentFocusStyle, focusCss, primaryFocusCss } from "./coreFocus";
 
 export const MODS_ROOT = "forge-mods";
 export const PANE = "forge-pane";
@@ -56,6 +59,10 @@ const FLOAT = "var(--core-radius-float, 8px)";
 const CONTROL = "var(--core-r-control, 9px)";
 const SMALL = "var(--core-r-small, 4px)";
 const FOCUS = (sel: string) => `${sel}.gpfocus, ${sel}.gpfocuswithin, ${sel}:hover, ${sel}:focus-visible`;
+const F = currentFocusStyle();
+const FOCUS_ROW = focusCss("row", F);
+const FOCUS_UNDER = focusCss("under", F);
+const FOCUS_PRIMARY = primaryFocusCss(CRIMSON, F);
 
 export const MODS_CSS = `
 .${MODS_ROOT} { display: flex; flex-direction: column; gap: ${L.gapPx}px; color: ${STEEL}; font-size: ${MODS_TEXT.value}px; line-height: 1.3; box-sizing: border-box; width: 100%; max-width: 100%; min-width: 0; overflow-x: clip; }
@@ -78,7 +85,6 @@ export const MODS_CSS = `
   outline: none !important;
   min-width: 0 !important;
   font-size: ${MODS_TEXT.value}px !important;
-  transition: transform 120ms ease-out, background-color 120ms ease-out;
 }
 .${BTN} {
   height: ${L.buttonHeightPx}px !important;
@@ -90,16 +96,11 @@ export const MODS_CSS = `
   max-width: 100%;
   width: auto;
 }
-${FOCUS(`.${BTN}`)}, ${FOCUS(`.${ROW}`)} {
-  background: ${GUNMETAL_RAISED} !important;
-  color: ${WHITE} !important;
-  box-shadow: inset ${L.accentPx}px 0 0 ${CRIMSON} !important;
-  outline: none !important;
-  transform: translateY(-${L.liftPx}px);
-}
+${FOCUS(`.${BTN}`)} { ${FOCUS_UNDER}; }
+${FOCUS(`.${ROW}`)} { ${FOCUS_ROW}; }
 .${BTN}.forge-primary { background: ${CRIMSON} !important; color: ${WHITE} !important; font-weight: 600; }
-${FOCUS(`.${BTN}.forge-primary`)} { background: ${CRIMSON} !important; color: ${WHITE} !important; box-shadow: none !important; }
-.${BTN}:disabled, .${BTN}.Disabled, .${ROW}:disabled { opacity: 0.45; transform: none; }
+${FOCUS(`.${BTN}.forge-primary`)} { ${FOCUS_PRIMARY}; }
+.${BTN}:disabled, .${BTN}.Disabled, .${ROW}:disabled { opacity: 0.45; }
 .${CHIP} {
   display: inline-flex; align-items: center; height: 24px; padding: 0 8px; border-radius: ${SMALL}; flex: 0 0 auto; white-space: nowrap;
   font-size: ${MODS_TEXT.label}px; font-weight: 700; letter-spacing: ${L.labelTrackingPx}px; text-transform: uppercase;
@@ -126,15 +127,9 @@ ${FOCUS(`.${BTN}.forge-primary`)} { background: ${CRIMSON} !important; color: ${
   color: ${STEEL} !important;
   font-size: ${C.note}px !important;
   text-align: left !important;
-  transition: transform 120ms ease-out, background-color 120ms ease-out;
 }
 .${CARD} > * { text-align: left; }
-${FOCUS(`.${CARD}`)} {
-  background: ${GUNMETAL_RAISED} !important;
-  box-shadow: inset 0 -${L.accentPx}px 0 ${CRIMSON} !important;
-  outline: none !important;
-  transform: translateY(-${L.liftPx}px);
-}
+${FOCUS(`.${CARD}`)} { ${FOCUS_ROW}; }
 .romm-ext-card:has(> .${CARD}) { display: flex; flex-direction: column; box-sizing: border-box; min-height: ${C.slotMinHeightPx}px; }
 /* 1.22.2 (Core 3.4.9 tour 24: a lighter square-cornered box inside The
    Collector's rounded slot, inset 4 px at the top, left and bottom and cut off at
@@ -150,20 +145,25 @@ ${FOCUS(`.${CARD}`)} {
   width: calc(100% + ${2 * C.slotInsetPx}px) !important;
   min-height: 0;
   margin: -${C.slotInsetPx}px !important;
-  padding: ${C.slotPadYPx}px ${C.slotPadXPx}px !important;
+  padding: ${C.slotPadTopPx}px ${C.slotPadXPx}px ${C.slotPadYPx}px !important;
+  justify-content: flex-start !important;
   gap: ${C.slotGapPx}px;
   contain: size;
   overflow: hidden;
   background: ${GUNMETAL} !important;
   border-radius: inherit !important;
 }
-${FOCUS(`.romm-core-page .romm-ext-card > button.${CARD}.${CARD}.DialogButton`)}, ${FOCUS(`.romm-ext-card > .${CARD}.${CARD}`)} {
-  background: ${GUNMETAL_RAISED} !important;
-}
+${FOCUS(`.romm-core-page .romm-ext-card > button.${CARD}.${CARD}.DialogButton`)}, ${FOCUS(`.romm-ext-card > .${CARD}.${CARD}`)} { ${FOCUS_ROW}; }
+/* 1.22.3 (Core 3.4.11 tour 25): the card's lines start where The Collector's
+   own cards start theirs (the first line 20 px below the slot's top, a 22 px
+   line), so "MODS" and "SAVE SYNC" sit at one height; the prompt keeps the foot. */
+.romm-ext-card > .${CARD}.${CARD} .forge-card-label { line-height: ${C.slotLabelLinePx}px; }
+.romm-ext-card > .${CARD}.${CARD} .forge-card-prompt { margin-top: auto; }
 .${CARD} .forge-card-label { font-size: ${C.label}px; font-weight: 600; letter-spacing: ${C.labelTrackingEm}em; text-transform: uppercase; color: ${STEEL_MUTED}; }
 .${CARD} .forge-card-value { font-size: ${C.value}px; font-weight: 600; color: ${WHITE}; line-height: 1; flex: 0 0 auto; }
 .${CARD} .forge-card-status { white-space: normal; overflow-wrap: anywhere; line-height: 1.2; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: ${C.statusLines}; overflow: hidden; }
 .${CARD} .forge-card-prompt { display: flex; justify-content: flex-end; }
+.forge-empty-title { font-size: ${MODS_TEXT.heading}px; font-weight: 500; color: ${WHITE}; line-height: 1.3; }
 `;
 
 /** The stylesheet, once per tab or card (React dedupes nothing here, but the
@@ -368,18 +368,21 @@ export function Prompt({ button, label }: { button: string; label: string }) {
 
 /** The summary at the top of the tab: the count, the updates chip, an aside
  * (the ROM's platform) and the status line. */
-export function Summary({ counts, updates, aside, status }: { counts: ReactNode; updates: number; aside?: ReactNode; status: { text: string; role: ToneRole } }) {
+/** The tab's first lines. With nothing installed (*empty*) the count reads as
+ * the pane's heading, white in Core's heading size, over a hint line: Core's
+ * empty state, rather than a stray steel line (1.22.3, Core 3.4.11 tour 23). */
+export function Summary({ counts, updates, aside, status, empty }: { counts: ReactNode; updates: number; aside?: ReactNode; status: { text: string; role: ToneRole }; empty?: boolean }) {
   return (
     <>
       <div style={{ display: "flex", alignItems: "center", gap: "12px", minWidth: 0 }}>
-        <span className={TEXT} style={{ color: STEEL, flex: "0 1 auto" }}>
+        <span className={empty ? `${TEXT} forge-empty-title` : TEXT} style={{ color: empty ? WHITE : STEEL, flex: "0 1 auto" }}>
           {counts}
         </span>
         <UpdatesChip n={updates} />
         <span style={{ flex: "1 1 auto" }} />
         {aside ? <span className={LABEL}>{aside}</span> : null}
       </div>
-      <StatusText text={status.text} color={ROLE_COLOR[status.role]} />
+      {empty && status.text === counts ? null : <StatusText text={status.text} color={ROLE_COLOR[status.role]} />}
     </>
   );
 }

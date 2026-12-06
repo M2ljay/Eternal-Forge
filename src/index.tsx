@@ -14,12 +14,10 @@ import {
   ToggleField,
   useQuickAccessVisible,
   showModal,
-  staticClasses,
 } from "@decky/ui";
 import {
   addEventListener,
   removeEventListener,
-  callable,
   definePlugin,
   routerHook,
   toaster,
@@ -119,6 +117,7 @@ import { registerGamePagePatch, unregisterGamePagePatch } from "./gamePagePatch"
 import { watchGamePage } from "./collectorBridge";
 import { romExtensions } from "./RomMods";
 import { ForgeLockSection } from "./ForgeLock";
+import { DEFAULT_FOCUS, lineLayers } from "./coreFocus";
 import {
   guardGameStarted,
   guardGameStopped,
@@ -322,16 +321,6 @@ const MANAGER_ROUTE = "/nexus-mods/manager";
 const LOAD_ORDER_ROUTE = "/nexus-mods/load-order";
 const ForgeLoadOrderRoute = () => <LoadOrderPage forge />;
 const SETTINGS_ROUTE = "/nexus-mods/settings";
-
-interface BackendInfo {
-  user: string;
-  home: string;
-  plugin_name: string;
-  plugin_version: string;
-  decky_version: string;
-}
-
-const ping = callable<[emit_event?: boolean], BackendInfo>("ping");
 
 /** Crimson call-to-action for the QAM (hover/focus states included). */
 function PrimaryActionButton({
@@ -2636,6 +2625,21 @@ function UserToolRow({ game, tool }: { game: SupportedGame; tool: UserTool }) {
   );
 }
 
+/** Runs *fn* when the QAM opens again, never on the first render: the
+ * mount's own load already ran, and a second one sent every game's mod scan
+ * twice on each open. The backend does those scans on its one event loop, so
+ * the doubled queue held back the calls behind it (the account status sat on
+ * "checking…", Core 3.4.11 tour 52). */
+function useOnQamReopen(fn: () => void, deps: unknown[] = []) {
+  const qamVisible = useQuickAccessVisible();
+  const seen = useRef(qamVisible);
+  useEffect(() => {
+    const was = seen.current;
+    seen.current = qamVisible;
+    if (qamVisible && !was) fn();
+  }, [qamVisible, ...deps]);
+}
+
 function AllInstalledModsSection() {
   // Neutral/unsupported contexts: a collapsed accordion of every installed
   // mod, grouped by game. Full per-game tooling lives in the game's context.
@@ -2664,10 +2668,7 @@ function AllInstalledModsSection() {
   };
   useEffect(refresh, []);
   // Re-read on every QAM open, as the per-game section does.
-  const qamVisible = useQuickAccessVisible();
-  useEffect(() => {
-    if (qamVisible) refresh();
-  }, [qamVisible]);
+  useOnQamReopen(refresh);
 
   if (!byGame || byGame.length === 0) return null;
   const total = byGame.reduce((n, r) => n + r.mods.length, 0);
@@ -2909,10 +2910,7 @@ function InstalledModsSection() {
   // what the mod loader said about the launch the user is IN never
   // reached it: Michael opened the QAM in Valheim and saw nothing while
   // My Mods showed Unrestricted Portals erroring.
-  const qamVisible = useQuickAccessVisible();
-  useEffect(() => {
-    if (qamVisible) refresh();
-  }, [qamVisible]);
+  useOnQamReopen(refresh);
 
   if (!game) return null;
 
@@ -4333,8 +4331,27 @@ function SavesSection() {
   );
 }
 
+/** The status line in plain words; the backend's "No API key set" is the
+ * ordinary not-signed-in state, not an error. */
+function authStatusText(auth: AuthStatus): string {
+  if (!auth.error || auth.error === "No API key set") return "Not signed in";
+  return auth.error;
+}
+
+/** The last answer, so a reopened panel shows it at once while it asks again. */
+let lastAuth: AuthStatus | undefined;
+
+/** Asks the backend for the account status, remembering the answer. */
+function loadAuthStatus(): Promise<AuthStatus> {
+  return getAuthStatus().then((r) => (lastAuth = r));
+}
+
 function AccountSection() {
-  const [auth, setAuth] = useState<AuthStatus | undefined>();
+  const [auth, setAuthState] = useState<AuthStatus | undefined>(lastAuth);
+  const setAuth = (a: AuthStatus) => {
+    lastAuth = a;
+    setAuthState(a);
+  };
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   // Adult content follows the account (site preference + platform age
@@ -4350,7 +4367,7 @@ function AccountSection() {
     // BoogFox reported the API status stuck on checking and My Mods empty
     // while the mods were on disk (issue #26, 2026-09-12). The failure now
     // says so, and carries the reason into any bug report.
-    getAuthStatus()
+    loadAuthStatus()
       .then(setAuth)
       .catch((e) =>
         setAuth({
@@ -4428,11 +4445,10 @@ function AccountSection() {
             </Field>
           </PanelSectionRow>
         )}
+        {gate !== undefined && (
         <PanelSectionRow>
           <Field label="Adult content">
-            {gate === undefined
-              ? "checking…"
-              : gate.show
+            {gate.show
                 ? gate.ageVerified
                   ? "On — follows your Nexus Mods account (age verified ✓)"
                   : "On — follows your Nexus Mods account"
@@ -4443,6 +4459,7 @@ function AccountSection() {
                   : "Off — enable it in your Nexus Mods account content settings"}
           </Field>
         </PanelSectionRow>
+        )}
         <PanelSectionRow>
           <ButtonItem layout="below" disabled={busy} onClick={onSignOut}>
             Sign out
@@ -4454,11 +4471,13 @@ function AccountSection() {
 
   return (
     <PanelSection title="Nexus Mods Account">
-      <PanelSectionRow>
-        <Field label="Status">
-          {auth === undefined ? "checking…" : auth.error ?? "Not signed in"}
-        </Field>
-      </PanelSectionRow>
+      {/* Until the backend answers there is nothing to say: no row rather
+          than a placeholder that could sit there while the backend is busy. */}
+      {auth !== undefined && (
+        <PanelSectionRow>
+          <Field label="Status">{authStatusText(auth)}</Field>
+        </PanelSectionRow>
+      )}
       <PanelSectionRow>
         <TextField
           label="Personal API key"
@@ -4546,7 +4565,8 @@ function DownloadsButton() {
     <PanelSectionRow>
       {/* The inline fill gradient overrode Steam's hover/focus style,
           making the button read as unclickable mid-download - the class
-          keeps the fill AND brightens with an inset ring on focus. */}
+          keeps the fill AND brightens it on focus, with Core's crimson line
+          underneath over the progress (coreFocus.ts). */}
       <style>{`
         .nexus-dl-fill {
           background: linear-gradient(90deg, ${alpha(CRIMSON, 0.55)} var(--dl-pct), ${alpha(WHITE, 0.08)} var(--dl-pct)) !important;
@@ -4556,8 +4576,10 @@ function DownloadsButton() {
         .nexus-dl-fill:hover,
         .nexus-dl-fill.gpfocus,
         .nexus-dl-fill.gpfocuswithin {
-          background: linear-gradient(90deg, ${alpha(CRIMSON, 0.8)} var(--dl-pct), ${alpha(WHITE, 0.16)} var(--dl-pct)) !important;
-          box-shadow: inset 0 0 0 2px ${WHITE};
+          ${lineLayers(DEFAULT_FOCUS.bar, DEFAULT_FOCUS.under, `linear-gradient(90deg, ${alpha(CRIMSON, 0.8)} var(--dl-pct), ${alpha(WHITE, 0.16)} var(--dl-pct))`)
+            .map((d) => `${d} !important;`)
+            .join("\n          ")}
+          box-shadow: none !important;
         }
       `}</style>
       <DialogButton
@@ -4630,31 +4652,6 @@ function UpdatesButton({ scopedGame }: { scopedGame?: SupportedGame }) {
   );
 }
 
-/** Build identifier so QA always knows which version is on the device. */
-function VersionBadge() {
-  const [version, setVersion] = useState<string | undefined>();
-  useEffect(() => {
-    ping().then((r) => setVersion(r.plugin_version)).catch(() => {});
-  }, []);
-  if (!version) return null;
-  return (
-    <div
-      style={{
-        textAlign: "right",
-        fontSize: "11px",
-        opacity: 0.5,
-        padding: "0 16px",
-      }}
-    >
-      {/* Forge 1.22.1 (Core's design rules: no plumbing in the header): the
-          version alone. The "not an official Nexus Mods product" notice
-          moved to the foot of Forge's settings page, where it still sits in
-          front of the user, and stays first in the README. */}
-      v{version}
-    </div>
-  );
-}
-
 /** The QAM restores its last scroll/focus position, so the panel could
  * open scrolled to the bottom - walk the scroll ancestors back to the
  * top on every mount (same trick as the FOMOD wizard's step reset). */
@@ -4682,7 +4679,6 @@ function Content() {
   return (
     <>
       <ScrollToTopOnMount />
-      <VersionBadge />
       <IntegrityNotice />
       <PanelSection>
         <UpdatesButton scopedGame={ctx.game} />
@@ -4723,6 +4719,9 @@ function Content() {
 
 export default definePlugin(() => {
   console.log("Forge plugin initializing");
+  // Asked at load, before the panel's mod scans, so the first open already
+  // has the account status.
+  void loadAuthStatus().catch(() => undefined);
   // Forge's anti-cheat gate needs every managed game's domain and app id,
   // experimental ones included, so registration follows the state load.
   void loadExperimentalState().then(registerManagedGames);
@@ -4938,7 +4937,10 @@ export default definePlugin(() => {
 
   return {
     name: "Forge",
-    titleView: <div className={staticClasses.Title}>Forge</div>,
+    // Decky's title row already carries Steam's title style (22 px bold, after
+    // the back button); a second staticClasses.Title inside it added its
+    // padding again and pushed "Forge" right and down of every other plugin.
+    titleView: <div style={{ flex: 0.9 }}>Forge</div>,
     content: <Content />,
     icon: <FaPuzzlePiece />,
     onDismount() {

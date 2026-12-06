@@ -491,7 +491,7 @@ test("one layout on both pages: Steam's tab and card and the ROM page's use Mods
   assert.ok(!/function Heading|width: "3px"/.test(rom), "headings are Pane titles");
 });
 
-test("Core's corner rule: panes and the card on the float radius, buttons on the control radius, focus a lift plus crimson", () => {
+test("Core's corner rule: panes and the card on the float radius, buttons on the control radius, focus Core's standard", () => {
   const css = modsCss();
   const rule = (sel) => {
     const at = css.indexOf(sel);
@@ -507,13 +507,19 @@ test("Core's corner rule: panes and the card on the float radius, buttons on the
   assert.match(read("ModsLook.tsx"), /const CONTROL = "var\(--core-r-control, 9px\)";/);
   assert.match(read("ModsLook.tsx"), /const SMALL = "var\(--core-r-small, 4px\)";/);
   assert.ok(!/border-radius: 0/.test(css), "nothing square (1.22.2: Core's corner rule)");
-  const focus = rule("${FOCUS(`.${BTN}`)}, ${FOCUS(`.${ROW}`)} {");
-  assert.match(focus, /transform: translateY\(-\$\{L\.liftPx\}px\);/, "a lift");
-  assert.match(focus, /box-shadow: inset \$\{L\.accentPx\}px 0 0 \$\{CRIMSON\} !important;/, "a crimson bar");
-  assert.match(focus, /outline: none !important;/, "never a ring");
-  const card = rule("${FOCUS(`.${CARD}`)} {");
-  assert.match(card, /transform: translateY/);
-  assert.match(card, /inset 0 -\$\{L\.accentPx\}px 0 \$\{CRIMSON\}/);
+  // 1.22.3 (Core 3.4.10's one focus standard): buttons the line underneath,
+  // rows and the card the bar on the left, the primary button a white line; no
+  // lift, and no inset shadow (it bent into a crescent on rounded buttons).
+  assert.match(css, /\$\{FOCUS\(`\.\$\{BTN\}`\)\} \{ \$\{FOCUS_UNDER\}; \}/);
+  assert.match(css, /\$\{FOCUS\(`\.\$\{ROW\}`\)\} \{ \$\{FOCUS_ROW\}; \}/);
+  assert.match(css, /\$\{FOCUS\(`\.\$\{BTN\}\.forge-primary`\)\} \{ \$\{FOCUS_PRIMARY\}; \}/);
+  assert.match(css, /\$\{FOCUS\(`\.\$\{CARD\}`\)\} \{ \$\{FOCUS_ROW\}; \}/);
+  assert.ok(!/box-shadow: inset|translateY/.test(css), "no inset-shadow bar and no lift");
+  const look = read("ModsLook.tsx");
+  assert.match(look, /const FOCUS_ROW = focusCss\("row", F\);/);
+  assert.match(look, /const FOCUS_UNDER = focusCss\("under", F\);/);
+  assert.match(look, /const FOCUS_PRIMARY = primaryFocusCss\(CRIMSON, F\);/);
+  assert.match(look, /const F = currentFocusStyle\(\);/, "Core's published values when it publishes them");
   assert.ok(!/::after|::before/.test(css), "no pseudo-element edges (Core UI removes them on focus)");
   assert.ok(!/outline: \d/.test(css), "no outline ring");
   // In The Collector's slot the card covers the slot's padding, so focus fills it.
@@ -737,6 +743,17 @@ test("the ROM card: status wraps to two lines, the X prompt on its own line, as 
   assert.match(body, /<span className="forge-card-status"/);
   assert.match(body, /<span className="forge-card-prompt">\s*<Prompt button="X"/, "the prompt has its own line");
   // Everything fits 150 px: padding, label, the big number, two status lines, the prompt.
-  const lines = 2 * CARD_FACE.slotPadYPx + 17 + CARD_FACE.value + 2 * Math.ceil(16 * 1.2) + 22 + 3 * CARD_FACE.slotGapPx;
+  const lines =
+    CARD_FACE.slotPadTopPx + CARD_FACE.slotPadYPx + CARD_FACE.slotLabelLinePx + CARD_FACE.value +
+    2 * Math.ceil(16 * 1.2) + 22 + 3 * CARD_FACE.slotGapPx;
   assert.ok(lines <= CARD_FACE.slotMinHeightPx, `${lines}px`);
+  // 1.22.3 (Core 3.4.11 tour 25): the label's line starts 20 px below the slot
+  // (the 4 px inset included) in a 22 px line, as The Collector's card titles,
+  // so "MODS" and "SAVE SYNC" sit at one height.
+  assert.equal(CARD_FACE.slotPadTopPx - CARD_FACE.slotInsetPx, 20);
+  assert.equal(CARD_FACE.slotLabelLinePx, 22);
+  assert.match(slot, /padding: \$\{C\.slotPadTopPx\}px \$\{C\.slotPadXPx\}px \$\{C\.slotPadYPx\}px !important;/);
+  assert.match(slot, /justify-content: flex-start !important;/);
+  assert.match(css, /\.forge-card-label \{ line-height: \$\{C\.slotLabelLinePx\}px; \}/);
+  assert.match(css, /\.forge-card-prompt \{ margin-top: auto; \}/);
 });

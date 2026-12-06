@@ -583,7 +583,7 @@ function ModsCard({ appId, view }: { appId: number; view: "card" | "tab" }) {
     return (
       <ModsRoot className="forge-tabpane">
         <Pane>
-          <Summary counts={counts} updates={summary.updates} status={line} />
+          <Summary counts={total > 0 ? counts : "No mods yet"} updates={summary.updates} status={line} empty={total === 0} />
           {detailsBody}
         </Pane>
       </ModsRoot>

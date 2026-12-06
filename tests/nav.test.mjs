@@ -213,7 +213,7 @@ test("the health check returns to the QAM, because that is where it opens", () =
 // what went wrong instead of waiting for an answer that is not coming.
 test("the panel's startup calls handle a rejected backend", () => {
   const src = read("index.tsx");
-  const start = src.indexOf("getAuthStatus()");
+  const start = src.indexOf("loadAuthStatus()\n");
   assert.ok(start > 0, "the auth call must exist");
   const block = src.slice(start, start + 1400);
   assert.match(block, /\.catch\(/, "getAuthStatus must handle a rejection");
@@ -223,12 +223,10 @@ test("the panel's startup calls handle a rejected backend", () => {
   assert.ok(gate > 0);
   assert.match(src.slice(gate, gate + 700), /\.catch\(/,
     "the content gate must not sit on checking either");
-  // Both states are what the rows read as "checking...", so neither may be
-  // left undefined by a failure.
-  assert.ok(src.includes('auth === undefined ? "checking'),
-    "the status row reads checking while auth is undefined");
-  assert.ok(src.includes("gate === undefined"),
-    "and so does the adult content row");
+  // Neither may be left undefined by a failure: 1.22.3 shows no row at all
+  // until each has answered (no "checking..." placeholder).
+  assert.ok(src.includes("{auth !== undefined && ("), "the status row waits for an answer");
+  assert.ok(src.includes("{gate !== undefined && ("), "and so does the adult content row");
 });
 
 // --- launch templates must survive the launch-options plugin -------------
@@ -895,13 +893,15 @@ test("Forge says unofficial and beta where the user can see it (settings page)",
   // must not take it to their support team. A README nobody opens does not
   // carry that. Michael: "We also need to clearly label that its
   // 'unnofifcial' and in beta ha".
-  // Forge 1.22.1 (Core's design rules): the QAM header shows the version
-  // alone; the notice moved to the foot of Forge's settings page, still in
-  // front of the user.
+  // Forge 1.22.1 (Core's design rules): the notice moved to the foot of
+  // Forge's settings page, still in front of the user. 1.22.3: the version
+  // left the QAM header too, for an About line on the same page.
   const panel = read("index.tsx");
-  assert.ok(/^\s*v\{version\}\s*$/m.test(panel), "the QAM header shows the version");
+  assert.ok(!/VersionBadge|v\{version\}/.test(panel), "the QAM header shows no version");
   assert.ok(!/· unofficial beta/.test(panel), "the QAM header carries no plumbing");
   const settings = read("SettingsPage.tsx");
+  assert.match(settings, /Forge \{version\}/, "the settings page names the version");
+  assert.match(settings, /getPluginInfo\(\)/);
   assert.ok(
     /not an official\s+Nexus Mods product/.test(settings) && /beta/.test(settings),
     "Forge's settings page does not say unofficial and beta"
@@ -2022,4 +2022,41 @@ test("unsupported mods never reach the store's home page", () => {
     "a home rail can show a mod the plugin cannot make work");
   assert.ok(/unsupported=\{unsupported\[mod\.modId\]\}/.test(page),
     "full lists no longer mark mods that cannot work here");
+});
+
+test("the QAM title sits where every plugin's does", () => {
+  // Core 3.4.11 tour 52: "Forge" right of and below other plugins' titles.
+  // Decky's title row already carries Steam's title style; a second
+  // staticClasses.Title inside it added its padding again.
+  const panel = read("index.tsx");
+  assert.match(panel, /titleView: <div style=\{\{ flex: 0\.9 \}\}>Forge<\/div>,/);
+  assert.ok(!/staticClasses\.Title\}>/.test(panel));
+});
+
+test("the account status resolves or is not shown, never a lasting 'checking…'", () => {
+  // Core 3.4.11 tour 52: "Status checking…" stayed. The mount and the QAM-open
+  // effect both scanned every game's mods, and the backend runs those scans on
+  // its one event loop, so get_auth_status waited behind a doubled queue.
+  const panel = read("index.tsx");
+  const fn = panel.slice(panel.indexOf("function AccountSection("), panel.indexOf("\n}\n", panel.indexOf("function AccountSection(")));
+  assert.ok(!/checking…/.test(fn), "no checking placeholder");
+  assert.match(fn, /useState<AuthStatus \| undefined>\(lastAuth\)/, "a reopened panel shows the last answer");
+  assert.match(fn, /\{auth !== undefined && \(/, "no Status row until the backend answers");
+  assert.match(panel, /void loadAuthStatus\(\)\.catch\(\(\) => undefined\);/, "asked at plugin load");
+  assert.match(panel, /function useOnQamReopen\(/);
+  assert.ok(!/if \(qamVisible\) refresh\(\);/.test(panel), "no second scan on the first open");
+  assert.equal((panel.match(/useOnQamReopen\(refresh\)/g) || []).length, 2);
+  assert.match(panel, /if \(!auth\.error \|\| auth\.error === "No API key set"\) return "Not signed in";/);
+});
+
+test("Core's focus standard everywhere: no inset-shadow bar, no lift or scale on focus", () => {
+  const theme = read("theme.ts");
+  assert.ok(!/box-shadow: inset|scale\(1\.0/.test(theme), "theme.ts");
+  assert.match(theme, /const FOCUS_UNDER = focusCss\("under"\);/);
+  assert.match(theme, /const FOCUS_PRIMARY = primaryFocusCss\(CRIMSON\);/);
+  const lo = read("LoadOrderPage.tsx");
+  assert.match(lo, /\.nexus-lo-row\.gpfocus, \.nexus-lo-row\.gpfocuswithin \{ \$\{ROW_FOCUS\}; \}/);
+  assert.match(lo, /\.nexus-lo-chip\.gpfocus, \.nexus-lo-chip\.gpfocuswithin \{ \$\{focusCss\("under"\)\}; \}/);
+  const panel = read("index.tsx");
+  assert.ok(!/inset 0 0 0 2px \$\{WHITE\}/.test(panel), "the Downloads button takes the line, not a ring");
 });

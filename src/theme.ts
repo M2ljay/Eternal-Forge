@@ -1,6 +1,12 @@
 import type { CSSProperties } from "react";
 
-import { alpha, BLACK, CRIMSON, CRIMSON_PRESSED, GUNMETAL, GUNMETAL_RAISED, STEEL, WHITE } from "./palette";
+import { alpha, BLACK, CRIMSON, CRIMSON_PRESSED, GUNMETAL, STEEL, WHITE } from "./palette";
+import { focusCss, primaryFocusCss } from "./coreFocus";
+
+// Core's focus standard (coreFocus.ts): buttons, pills and chips take the line
+// underneath, a crimson button keeps its fill and takes a white line.
+const FOCUS_UNDER = focusCss("under");
+const FOCUS_PRIMARY = primaryFocusCss(CRIMSON);
 
 // Every colour lives in palette.ts (the Core palette: black, gunmetal,
 // steel, one crimson accent, muted green/amber status). This file holds
@@ -36,13 +42,11 @@ export const PRIMARY_BUTTON_CSS = `
   font-weight: 600;
 }
 /* Focus keeps the crimson fill (white on it is 4.9:1; a lighter crimson
-   would drop under 4.5:1) and adds a white ring as the indicator. */
+   would drop under 4.5:1) and adds a white line underneath. */
 .${PRIMARY_BUTTON_CLASS}:hover,
 .${PRIMARY_BUTTON_CLASS}.gpfocus,
 .${PRIMARY_BUTTON_CLASS}.gpfocuswithin {
-  background: ${CRIMSON} !important;
-  color: ${WHITE} !important;
-  box-shadow: inset 0 0 0 2px ${WHITE};
+  ${FOCUS_PRIMARY};
 }
 .${PRIMARY_BUTTON_CLASS}:active {
   background: ${CRIMSON_PRESSED} !important;
@@ -75,25 +79,18 @@ export const PRIMARY_BUTTON_CSS = `
     transform: translateX(100%);
   }
 }
-/* The emphasised secondary button: steel with black text (12:1). Focus
-   flips to white with a crimson ring - no glow. */
+/* The emphasised secondary button: steel with black text (12:1). Focus is
+   Core's: the grey fill, white text, a crimson line underneath. */
 .${WHITE_BUTTON_CLASS_NAME} {
   background: ${STEEL} !important;
   color: ${BLACK} !important;
-  transition: background 0.12s ease, transform 0.12s ease,
-    box-shadow 0.12s ease;
 }
 .${WHITE_BUTTON_CLASS_NAME}:hover,
 .${WHITE_BUTTON_CLASS_NAME}.gpfocus,
 .${WHITE_BUTTON_CLASS_NAME}.gpfocuswithin {
-  background: ${WHITE} !important;
-  color: ${BLACK} !important;
-  font-weight: 600;
-  transform: scale(1.02);
-  box-shadow: inset 0 0 0 3px ${CRIMSON};
+  ${FOCUS_UNDER};
 }
-/* The plain secondary button (was blue): gunmetal with steel text; focus
-   is a lighter surface with a crimson edge, Core's menu style. */
+/* The plain secondary button (was blue): gunmetal with steel text. */
 .${BLUE_BUTTON_CLASS_NAME} {
   background: ${GUNMETAL} !important;
   color: ${STEEL} !important;
@@ -101,10 +98,7 @@ export const PRIMARY_BUTTON_CSS = `
 .${BLUE_BUTTON_CLASS_NAME}:hover,
 .${BLUE_BUTTON_CLASS_NAME}.gpfocus,
 .${BLUE_BUTTON_CLASS_NAME}.gpfocuswithin {
-  background: ${GUNMETAL_RAISED} !important;
-  color: ${WHITE} !important;
-  font-weight: 600;
-  box-shadow: inset 3px 0 0 ${CRIMSON};
+  ${FOCUS_UNDER};
 }
 
 /* The endorse pill has to show focus, or a column of them is unnavigable.
@@ -115,14 +109,8 @@ export const PRIMARY_BUTTON_CSS = `
 .${ENDORSE_PILL_CLASS}.gpfocus,
 .${ENDORSE_PILL_CLASS}.gpfocuswithin,
 .${ENDORSE_PILL_CLASS}:hover {
-  background: ${GUNMETAL_RAISED} !important;
-  border-color: ${CRIMSON} !important;
-  box-shadow: 0 0 0 2px ${CRIMSON};
-  transform: scale(1.04);
-}
-.${ENDORSE_PILL_CLASS} {
-  transition: background 0.12s ease, box-shadow 0.12s ease,
-    transform 0.12s ease;
+  ${FOCUS_UNDER};
+  border-color: transparent !important;
 }
 /* Health-check findings are chips you can open: a missing mod goes to its
    page inside the plugin, an off-Nexus file to the browser. Michael asked
@@ -132,14 +120,8 @@ export const PRIMARY_BUTTON_CSS = `
 .${LINK_CHIP_CLASS}.gpfocus,
 .${LINK_CHIP_CLASS}.gpfocuswithin,
 .${LINK_CHIP_CLASS}:hover {
-  background: ${GUNMETAL_RAISED} !important;
-  border-color: ${CRIMSON} !important;
-  box-shadow: 0 0 0 2px ${CRIMSON};
-  transform: scale(1.04);
-}
-.${LINK_CHIP_CLASS} {
-  transition: background 0.12s ease, box-shadow 0.12s ease,
-    transform 0.12s ease;
+  ${FOCUS_UNDER};
+  border-color: transparent !important;
 }
 `;
 

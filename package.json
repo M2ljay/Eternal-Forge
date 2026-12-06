@@ -1,6 +1,6 @@
 {
   "name": "eternal-forge",
-  "version": "1.22.2",
+  "version": "1.22.3",
   "pluginFolder": "eternal-forge",
   "description": "Browse, install and manage Nexus Mods for the game you are playing, from Gaming Mode on a controller. Unofficial Decky Loader plugin.",
   "type": "module",

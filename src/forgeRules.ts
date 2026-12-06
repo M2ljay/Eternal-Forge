@@ -478,10 +478,6 @@ export function profileSwitchSummary(
  * radius. Focus is a lift plus a crimson accent, never an outline ring. */
 export const MODS_TEXT = { label: 12, value: 16, heading: 18 } as const;
 export const MODS_LOOK = {
-  /** Core's lift on focus (CORE-UI.md: "focus is a lift with no ring"). */
-  liftPx: 2,
-  /** The crimson accent bar on a focused button (Core's square left bar). */
-  accentPx: 3,
   buttonHeightPx: 40,
   buttonPadXPx: 16,
   panePadYPx: 16,
@@ -506,8 +502,14 @@ export const CARD_FACE = {
   padXPx: 24,
   maxWidthPx: 440,
   slotPadYPx: 14,
+  /** 1.22.3: the top padding in the slot, so the label's 22 px line starts
+   * 20 px below the slot (the 4 px inset included), as The Collector's cards. */
+  slotPadTopPx: 24,
+  slotLabelLinePx: 22,
   slotPadXPx: 22,
-  slotMinHeightPx: 150,
+  /** Tall enough for the label line, the number, two status lines and the
+   * prompt at the top padding above; The Collector's row grows with it. */
+  slotMinHeightPx: 164,
   /** Gap between the card's lines in the slot (6 px on Steam pages). */
   slotGapPx: 4,
   /** The status line wraps to at most this many lines, never an ellipsis
@@ -672,7 +674,7 @@ export function cardSummary(c: CardSummaryInput): CardSummary {
   const status = ((): CardSummary["status"] => {
     if (c.mode === "locked") return { text: `Locked · ${anticheatName(c.anticheat.products)}`, tone: "error" };
     if (c.offer) return { text: "Closed early twice · restore offered", tone: "warn" };
-    if (c.mode === "setup") return { text: "Not set up · press X to set up", tone: "hint" };
+    if (c.mode === "setup") return { text: "Not set up yet", tone: "hint" };
     if (!c.mods) return { text: "Reading...", tone: "hint" };
     if (c.anticheat.detected && c.anticheat.override_on) return { text: "Anti-cheat lock off", tone: "error" };
     if (c.loadOrder) {

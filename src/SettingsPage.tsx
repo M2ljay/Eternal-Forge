@@ -13,7 +13,7 @@ import {
 import { toaster } from "@decky/api";
 import { useEffect, useState } from "react";
 
-import { UserPrefs, forgeGhSetEnabled, forgeGhStatus, getUserPrefs, setUserPrefs } from "./api";
+import { UserPrefs, forgeGhSetEnabled, forgeGhStatus, getPluginInfo, getUserPrefs, setUserPrefs } from "./api";
 import { PAGE_SCROLLER } from "./theme";
 import { TabBar, exitTabsToQam, handleTabButtons } from "./Tabs";
 import { ExperimentalToggle } from "./ExperimentalSetup";
@@ -413,9 +413,27 @@ export function SettingsPage() {
               Nexus Mods product: please report problems to Forge, not to Nexus
               Mods support.
             </div>
+            <AboutLine />
           </>
         )}
       </Scroller>
     </Focusable>
+  );
+}
+
+/** "Forge 1.22.3": the version lives here, not in the Quick Access header
+ * (Core's design rules keep plumbing out of the header). */
+function AboutLine() {
+  const [version, setVersion] = useState<string | undefined>();
+  useEffect(() => {
+    getPluginInfo()
+      .then((r) => setVersion(r.plugin_version))
+      .catch(() => undefined);
+  }, []);
+  if (!version) return null;
+  return (
+    <div data-forge-about="" style={{ fontSize: "12px", opacity: 0.55, lineHeight: 1.5 }}>
+      Forge {version}
+    </div>
   );
 }

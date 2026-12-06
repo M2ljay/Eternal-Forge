@@ -49,6 +49,7 @@ import {
   setPluginEnabled,
 } from "./api";
 import { SectionHeading, WarningBox } from "./chrome";
+import { focusCss } from "./coreFocus";
 import { firstWarning, masterlistLine, sortOutcome, warningSummary } from "./forgeRules";
 import { ForgeLoScope, getForgeLoadOrderScope } from "./forgeLoScope";
 import { openProfiles } from "./ForgeLoadOrder";
@@ -84,7 +85,7 @@ import {
   pushOurPage,
 } from "./Tabs";
 import { PAGE_SCROLLER, PRIMARY_BUTTON_CSS } from "./theme";
-import { alpha, AMBER, BLACK, CRIMSON, CRIMSON_TEXT, GREEN, GUNMETAL_RAISED, STEEL, STEEL_MUTED, WHITE } from "./palette";
+import { alpha, AMBER, BLACK, CRIMSON, CRIMSON_TEXT, GREEN, STEEL, STEEL_MUTED, WHITE } from "./palette";
 
 const Scroller: any = ScrollPanelGroup;
 
@@ -94,12 +95,17 @@ const ROW_H = 58;
 const GAP = 6;
 const PITCH = ROW_H + GAP;
 
+/** Core's row focus, less two resets: a carried row slides by an inline
+ * translateY, which an !important "transform: none" would pin, and the carried
+ * and blocked rows keep the ring that marks their state. */
+const ROW_FOCUS = focusCss("row")
+  .split("; ")
+  .filter((d) => !d.startsWith("transform") && !d.startsWith("box-shadow"))
+  .join("; ");
+
 const LO_CSS = `
 .nexus-lo-row { transition: transform 0.14s ease, box-shadow 0.14s ease, background 0.14s ease; }
-.nexus-lo-row.gpfocus, .nexus-lo-row.gpfocuswithin {
-  background: ${GUNMETAL_RAISED} !important;
-  box-shadow: inset 0 0 0 2px ${CRIMSON};
-}
+.nexus-lo-row.gpfocus, .nexus-lo-row.gpfocuswithin { ${ROW_FOCUS}; }
 .nexus-lo-carried, .nexus-lo-carried.gpfocus, .nexus-lo-carried.gpfocuswithin {
   background: ${alpha(CRIMSON, 0.24)} !important;
   box-shadow: 0 14px 30px ${alpha(BLACK, 0.6)}, inset 0 0 0 2px ${CRIMSON} !important;
@@ -134,7 +140,7 @@ const LO_CSS = `
 .nexus-lo-bump { animation: nexus-lo-shake 0.22s ease; }
 .nexus-lo-chip { padding: 6px 14px; border-radius: 4px; font-size: 13px; font-weight: 600; background: ${alpha(WHITE, 0.07)}; }
 .nexus-lo-chip.active { background: ${CRIMSON}; color: ${WHITE}; }
-.nexus-lo-chip.gpfocus, .nexus-lo-chip.gpfocuswithin { box-shadow: inset 0 -3px 0 ${CRIMSON}; }
+.nexus-lo-chip.gpfocus, .nexus-lo-chip.gpfocuswithin { ${focusCss("under")}; }
 `;
 
 interface Carry {

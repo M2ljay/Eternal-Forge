@@ -118,10 +118,14 @@ thumbnails and Nexus artwork are never tinted.
   are not UI accents).
 - **Gold and yellow are gone.** No `#ffc83c`, no Nexus orange, no blue.
 
-**Focus:** a gunmetal-raised surface plus a crimson indicator (a ring,
-a 3px left bar, or a 3px underline), matching Core's QAM and Steam menu
-style. The primary button keeps its crimson fill on focus and gains a
-white ring. No glow, no haze, no gradient backgrounds; a dark scrim over
+**Focus:** Core's one focus standard (Core 3.4.10; `src/coreFocus.ts`, which
+reads Core's published values and keeps the same ones as defaults). Rows and
+cards: the grey `#4B545D` fill and a 3px crimson `#E0314A` bar inside the left
+edge. Buttons, chips, pills and tabs: the same fill and a 3px crimson line along
+the bottom, clear of the corners. The primary button keeps its crimson fill and
+takes a white line. Art takes a crimson ring after a black gap. The bar and the
+line are background layers, never an inset shadow (which bent into a crescent on
+rounded buttons); nothing lifts or grows. No glow, no haze, no gradient backgrounds; a dark scrim over
 artwork (the page backdrop, the collection card) is the only gradient,
 and it is black.
 
@@ -143,8 +147,7 @@ pages and use the same palette: black behind, crimson for accents and
 anything that wants attention (an update, a lock, the restore offer), steel
 for secondary text, gunmetal for surfaces. The crimson update dots on library tiles are an
 approved design and stay crimson even though "update available" is amber
-elsewhere. Focus is a lift and a crimson bar on a lighter surface. See
-[forge.md](forge.md).
+elsewhere. Focus follows Core's standard (above). See [forge.md](forge.md).
 
 **One layout on both pages (anygame.80).** The Mods tab and card look the
 same on a Steam game page and on The Collector's ROM page: both render the
@@ -155,15 +158,16 @@ snapshots of a Steam game page at the TV's 1348 px viewport.
 | Part | Rule |
 |---|---|
 | Page | the page's own AMOLED black (and Core's stars); Forge paints no background behind the panes |
-| Pane | gunmetal `#1A1D21`, **square**, 16 x 20 px padding, 8 px between rows and between panes |
+| Pane | gunmetal `#1A1D21`, Core's float radius, 16 x 20 px padding, 8 px between rows and between panes |
 | Heading | 18px/500 white (Steam's section heading); no accent bar |
 | Label | 12px/700 uppercase, 0.5px tracking, hint `#9AA4AE` (Steam's tab titles and LAST PLAYED) |
 | Text | 16px steel `#C9D1D9`, one line with an ellipsis; secondary lines hint |
-| Button | raised `#2A2F36`, **square**, 40 px tall, 16px steel text, one line; the primary action crimson with white text. Equal buttons sit in a grid that fits the pane |
-| Button focus | a 2 px lift, white text and a 3 px crimson left bar (the element's own inset shadow: Core UI removes outline rings and pseudo-element edges); the primary keeps its fill and only lifts, like Core's Play |
-| Chip | square, 12px/700 uppercase; *N updates* is crimson with white text |
-| Card | Core's card style (Core's How long to beat card): gunmetal, `var(--core-radius-float, 10px)` (the only rounded thing: it floats), 22 x 24 px padding, at most 440 px wide among Steam's sections; 13px/600 uppercase hint label at 0.14em, a 30px/600 white count, a 16px status line that wraps to two lines, and the **X Mods** prompt on its own line, right-aligned. In The Collector's card slot it fills the slot (covering its 4 px padding) with 14 x 22 px padding and is exactly as tall as its row's other cards: the row decides its height, never its text |
-| Card focus | the raised fill, a 2 px lift and a 3 px crimson bar along the bottom edge; never a ring |
+| Button | raised `#2A2F36`, Core's control radius, 40 px tall, 16px steel text, one line; the primary action crimson with white text. Equal buttons sit in a grid that fits the pane |
+| Button focus | Core's `under` form: the grey fill, white text, a 3 px crimson line underneath; the primary keeps its crimson and takes a white line, like Core's Play. A row (a mod's switch) takes the `row` form |
+| Chip | Core's small radius, 12px/700 uppercase; *N updates* is crimson with white text |
+| Card | Core's card style (Core's How long to beat card): gunmetal, `var(--core-radius-float, 10px)` (the only rounded thing: it floats), 22 x 24 px padding, at most 440 px wide among Steam's sections; 13px/600 uppercase hint label at 0.14em, a 30px/600 white count, a 16px status line that wraps to two lines, and the **X Mods** prompt on its own line, right-aligned. In The Collector's card slot it fills the slot (covering its 4 px padding), its lines from the top: 24 px top padding (the label's 22 px line starts 20 px below the slot, as The Collector's card titles), 22 px sides, 14 px bottom, the prompt at the foot; the slot is at least 164 px tall and the row decides its height, never its text |
+| Card focus | Core's `row` form: the grey fill and a 3 px crimson bar on the left; never a ring or a lift |
+| Empty tab | with nothing installed, "No mods yet" is the summary pane's heading (18px/500 white) over a hint line |
 
 **Status colours on the game page** (the user's call, anygame.81): crimson
 only for attention (errors, conflicts, problems, the anti-cheat lock;

@@ -53,6 +53,7 @@ import {
   isModKind,
   runSetBuiltin,
   savesBackedUp,
+  countsLine,
   toggleBlock,
   CollectorModsApi,
   FORGE_CARD_ID,
@@ -1222,12 +1223,13 @@ function RomModsTab({ ctx }: { ctx: RomPageContext }) {
 
   const showCheats = groups.cheatFiles.length > 0 || cheatRows.length > 0 || Boolean(CHEAT_LINKS[emulator]);
   const status = { text: summary.status.text, role: toneRole(summary.status.tone) };
+  const noMods = summary.counts === countsLine(0, 0, 0);
   // The same layout as the Steam page's tab (GameModsSection.tsx): the summary
   // pane, then one square gunmetal pane per group, on the page's black.
   return (
     <ModsRoot className="forge-tabpane">
       <Pane>
-        <Summary counts={summary.counts} updates={summary.updates} aside={ctx.platformName} status={status} />
+        <Summary counts={noMods ? "No mods yet" : summary.counts} updates={summary.updates} aside={ctx.platformName} status={status} empty={noMods} />
       </Pane>
 
       <Pane title="Mods">
@@ -1309,10 +1311,7 @@ function RomModsTab({ ctx }: { ctx: RomPageContext }) {
         </Pane>
       )}
 
-      <Note>
-        Installs and switches go through The Collector: you see its preview first, and anything replaced, removed or edited is
-        backed up in its backup folder.
-      </Note>
+      <Note>Before anything is installed or switched you see what will change, and anything replaced or removed is backed up first.</Note>
     </ModsRoot>
   );
 }

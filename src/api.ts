@@ -2257,6 +2257,9 @@ export const refreshContentGate = callable<
 
 export const setApiKey = callable<[api_key: string], AuthStatus>("set_api_key");
 export const getAuthStatus = callable<[], AuthStatus>("get_auth_status");
+
+/** The plugin's version, for the About line on the settings page. */
+export const getPluginInfo = callable<[], { plugin_version: string }>("ping");
 export const getGameStatus = callable<
   [
     install_dir: string,
