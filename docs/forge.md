@@ -71,6 +71,51 @@ On a ROM page (The Collector's own page) Forge registers its tab with
 board; The Collector's built-in orders are Overview 0, Achievements 20,
 Saves 30, Media 34, Details 37, BIOS 40 (anygame.75). The Overview card registers at `order: 20`, between The Collector's RetroAchievements (10) and Save sync (30) cards (anygame.76). ROM pages are unchanged by anygame.77, anygame.78 and anygame.79; anygame.80 gives them the same look as Steam pages (below).
 
+### No boxes, no plumbing (1.22.4, Core 3.4.19, W19 game-view parity spec)
+
+Both tabs drop their panes (one on Steam, three stacked on ROM pages) and sit
+on the starfield under one Title Case heading, **Mods & Enhancements**, with
+the counts and status on the line under it and grey-caps kickers over the
+rows (`ModsHeader`, `Section`, `NavRow` in `src/ModsLook.tsx`):
+
+- **Steam:** the lock and crash lines first (no kicker), then
+  *ENHANCEMENTS* (Upscaling) and *LIBRARY* (Mods with their switches,
+  Saves, Load order, Set up). The installed OptiScaler line no longer names
+  its file (*FSR 4 - v0.9.5*); the file name is in **More...**.
+- **ROM:** *ENHANCEMENTS*: **HD Texture Packs · Browse…** (the curated
+  texture link-outs and *From your Downloads*), **Cheats & Patches ·
+  Browse…** (Find cheats, GameHacking.org, cheat file from Downloads, the
+  link-outs; the cheat warning is the chooser's note), the built-in patch
+  and cheat switches, and an emulator setting only when it is **off** (with
+  **Turn on**). *LIBRARY*: **Browse Community Mods** (GameBanana, Nexus
+  Mods, From your Downloads), the installed mods and cheat files (Update /
+  Remove; a file's extension is not shown), **Other files · Manage…** when
+  the folders hold files added some other way, and **Details**.
+- **Details** (`showDetailsSheet`) holds everything the main tab leaves out:
+  the emulator and game ID, the platform, the full status, each target with
+  its saved file name, its setting (*on*, *off*, *can't be read*) and notes,
+  a toggle list that can't be read or is read-only and why, *No mods
+  installed by Forge yet*, the GameHacking.org note, every *Not offered*
+  reason in full (*Cheats and patches (.pnach): PCSX2 names these by the boot
+  executable's CRC...*), and **Open folder** per mod folder.
+- The tab's status line is `romTabStatus` (`collectorBridge.ts`): *Ready*,
+  *Updates waiting*, *Load Texture Replacements is off*, *Mods can't be added
+  right now*, *Nothing can be added to this game yet*, never the emulator or
+  raw failure text. The card keeps `romCardSummary` (*Ready · PCSX2*).
+- `mainTabSafe` / `MAIN_TAB_BANNED` (`forgeRules.ts`) name what the main tab
+  never shows: *Forge*, *PCSX2*, *RomM*, file extensions, paths.
+- Focus: wide rows the grey plate and the crimson bar in its own gutter;
+  compact buttons a 28 x 3 px line underneath, inside the button.
+- Class names Core keys on are unchanged (`forge-mods`, `forge-tabpane`,
+  `forge-pane`, `forge-heading`, `forge-label`, `forge-text`, `forge-btn`,
+  `forge-primary`, `forge-row`, `forge-chip`, `forge-card`, `forge-ov`,
+  `forge-grid`, `forge-actions`, `forge-wrap`); new: `forge-title`,
+  `forge-kicker`, `forge-section`, `forge-navrow` (with
+  `forge-navrow-title`, `forge-navrow-hint`, `forge-navrow-meta`).
+
+The rest of this section describes the anygame.80 look it replaces where
+they differ (panes, *Not offered* pane).
+
 ### One look on Steam and ROM pages (anygame.80)
 
 A review of Core UI snapshots (finding G9) found two different Mods tabs:

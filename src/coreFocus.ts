@@ -96,16 +96,22 @@ function edgeLayers(color: string, row: CoreFocusStyle["row"]): string[] {
 
 /** The line underneath as layers; *extra* (a gradient the element paints, its
  * progress fill) goes under the line. */
-export function lineLayers(color: string, under: CoreFocusStyle["under"], extra?: string): string[] {
+export function lineLayers(color: string, under: CoreFocusStyle["under"], extra?: string, widthPx?: number): string[] {
   const r = under.heightPx / 2;
-  const x = under.insetPx + r;
   const y = under.bottomPx + r;
   const cap = (at: string) =>
     `radial-gradient(circle at ${at} calc(100% - ${y}px), ${color} ${r}px, transparent ${r + 0.1}px)`;
   const tail = extra ? [extra] : [];
+  // A short line (widthPx, Core 3.4.19's 28 px) is centred; else it runs the
+  // element's width inside the insets.
+  const short = typeof widthPx === "number" && widthPx > 2 * r;
+  const half = short ? widthPx / 2 - r : 0;
+  const x = under.insetPx + r;
+  const ends: [string, string] = short ? [`calc(50% - ${half}px)`, `calc(50% + ${half}px)`] : [`${x}px`, `calc(100% - ${x}px)`];
+  const barWidth = short ? `${widthPx - 2 * r}px` : `calc(100% - ${2 * x}px)`;
   return [
-    `background-image: ${[cap(`${x}px`), cap(`calc(100% - ${x}px)`), `linear-gradient(${color}, ${color})`, ...tail].join(", ")}`,
-    `background-size: ${["100% 100%", "100% 100%", `calc(100% - ${2 * x}px) ${under.heightPx}px`, ...tail.map(() => "100% 100%")].join(", ")}`,
+    `background-image: ${[cap(ends[0]), cap(ends[1]), `linear-gradient(${color}, ${color})`, ...tail].join(", ")}`,
+    `background-size: ${["100% 100%", "100% 100%", `${barWidth} ${under.heightPx}px`, ...tail.map(() => "100% 100%")].join(", ")}`,
     `background-position: ${["0 0", "0 0", `50% calc(100% - ${under.bottomPx}px)`, ...tail.map(() => "0 0")].join(", ")}`,
     "background-repeat: no-repeat",
   ];
@@ -122,7 +128,13 @@ export interface FocusOptions {
   fill?: string;
   bar?: string;
   text?: string;
+  /** "under" only: a short centred line this wide (compact buttons). */
+  lineWidthPx?: number;
 }
+
+/** Core 3.4.19 (W19 parity spec): a compact button's line is 28 x 3 px,
+ * centred, inside the button. */
+export const COMPACT_LINE_PX = 28;
 
 /** One form's declarations, each !important, joined with "; " (no braces). */
 export function focusCss(kind: CoreFocusKind, style: CoreFocusStyle = DEFAULT_FOCUS, options: FocusOptions = {}): string {
@@ -131,13 +143,13 @@ export function focusCss(kind: CoreFocusKind, style: CoreFocusStyle = DEFAULT_FO
   if (kind === "tile") {
     decls = ["outline: none", "filter: none", "transform: none", `box-shadow: ${focusRing(style, bar)}`];
   } else {
-    const layers = kind === "row" ? edgeLayers(bar, style.row) : lineLayers(bar, style.under);
+    const layers = kind === "row" ? edgeLayers(bar, style.row) : lineLayers(bar, style.under, undefined, options.lineWidthPx);
     decls = [`background-color: ${options.fill ?? style.fill}`, ...layers, `color: ${options.text ?? style.text}`, ...CLEARED];
   }
   return decls.map((d) => `${d} !important`).join("; ");
 }
 
 /** A crimson button's focus: its own fill kept, a white line underneath. */
-export function primaryFocusCss(fill: string, style: CoreFocusStyle = DEFAULT_FOCUS): string {
-  return focusCss("under", style, { fill, bar: WHITE, text: WHITE });
+export function primaryFocusCss(fill: string, style: CoreFocusStyle = DEFAULT_FOCUS, lineWidthPx?: number): string {
+  return focusCss("under", style, { fill, bar: WHITE, text: WHITE, lineWidthPx });
 }

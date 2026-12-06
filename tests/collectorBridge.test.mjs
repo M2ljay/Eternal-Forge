@@ -27,6 +27,7 @@ import {
   readCollectorMods,
   readGamePage,
   romCardSummary,
+  romTabStatus,
   runRomInstall,
   runRomRemove,
   targetsFor,
@@ -662,4 +663,23 @@ test("a cheat file installs like any source: names only, into the cheat target, 
   assert.equal(calls.find((c) => c[0] === "preview")[3], "cheats");
   assert.equal(log.records[0].kind, "cheatFile");
   assert.equal(log.records[0].source, "ctrpf");
+});
+
+test("the ROM tab's status line names no emulator and shows no raw failure (W19)", () => {
+  const targets = { success: true, emulator: { label: "PCSX2" }, targets: [{ target_id: "t", label: "Texture replacements" }] };
+  const base = { installed: true, records: [], updates: 0, targets, bridge: true };
+  assert.deepEqual(romTabStatus(base), { text: "Ready", tone: "ok", details: false });
+  assert.equal(romCardSummary(base).status.text, "Ready · PCSX2", "the card is unchanged");
+  assert.equal(romTabStatus({ ...base, updates: 2 }).text, "Updates waiting");
+  assert.equal(romTabStatus({ ...base, bridge: false }).text, "Update The Collector to add mods");
+  assert.equal(romTabStatus({ ...base, installed: false }).text, "Install the game to add mods");
+  assert.equal(romTabStatus({ ...base, targets: undefined }).text, "Reading...");
+  const failed = romTabStatus({ ...base, targets: { success: false, reason: "error", message: "PCSX2 ini at C:\\x\\PCSX2.ini can't be read" } });
+  assert.deepEqual(failed, { text: "Mods can't be added right now", tone: "warn", details: true });
+  const none = { success: true, targets: [], omitted: [{ label: "Cheats and patches (.pnach)", reason: "PCSX2 names these by CRC" }] };
+  assert.deepEqual(romTabStatus({ ...base, targets: none }), { text: "Nothing can be added to this game yet", tone: "warn", details: true });
+  const off = { success: true, targets: [{ target_id: "t", label: "T", setting: { label: "Load Texture Replacements", state: "off", can_enable: true } }] };
+  assert.deepEqual(romTabStatus({ ...base, targets: off }), { text: "Load Texture Replacements is off", tone: "warn", details: true });
+  const offFile = { success: true, targets: [{ target_id: "t", label: "T", setting: { label: "EnableCheats in PCSX2.ini", state: "off", can_enable: true } }] };
+  assert.equal(romTabStatus({ ...base, targets: offFile }).text, "An emulator setting is off");
 });

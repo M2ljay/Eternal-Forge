@@ -730,3 +730,27 @@ export function romCardSummary(o: {
   })();
   return { active, patches, cheats, counts: countsLine(active, patches, cheats), updates, status };
 }
+
+/** The ROM Mods tab's status line (1.22.4, W19 parity spec): the card's
+ * status without plumbing. No emulator name ("Ready", not "Ready · PCSX2"),
+ * no plugin name, and no raw failure text or "not offered" reason: those are
+ * in the tab's Details, and *details* says when there is more to read there.
+ * Same inputs as romCardSummary. */
+export function romTabStatus(o: Parameters<typeof romCardSummary>[0]): { text: string; tone: RomCardSummary["status"]["tone"]; details: boolean } {
+  if (!o.bridge) return { text: "Update The Collector to add mods", tone: "hint", details: false };
+  if (!o.installed) return { text: "Install the game to add mods", tone: "hint", details: false };
+  if (o.targets === undefined) return { text: "Reading...", tone: "hint", details: false };
+  if (!isOk(o.targets)) return { text: "Mods can't be added right now", tone: "warn", details: true };
+  const targets: ModTarget[] = o.targets.targets ?? [];
+  if (!targets.length) return { text: "Nothing can be added to this game yet", tone: "warn", details: true };
+  const card = romCardSummary(o).status;
+  if (card.tone === "warn" && card.text.endsWith(" is off")) {
+    const label = card.text.slice(0, -" is off".length);
+    return { text: TAB_UNSAFE.test(label) ? "An emulator setting is off" : card.text, tone: "warn", details: true };
+  }
+  if (card.text === "Updates waiting") return { text: card.text, tone: "warn", details: false };
+  return { text: "Ready", tone: "ok", details: false };
+}
+
+/** forgeRules.MAIN_TAB_BANNED's names (this file imports nothing). */
+const TAB_UNSAFE = /\bForge\b|PCSX2|RomM|\.[a-z0-9]{2,5}\b|[A-Za-z]:[\\/]|\\/;

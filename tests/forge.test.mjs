@@ -59,6 +59,10 @@ import {
   updatesChip,
   activeLabel,
   MODS_TAB_ID,
+  MODS_TAB_HEADING,
+  KICKER_ENHANCEMENTS,
+  KICKER_LIBRARY,
+  mainTabSafe,
 } from "../.test-build/forgeRules.js";
 import { exitReturnsToGamePage } from "../.test-build/navRules.js";
 
@@ -362,8 +366,9 @@ test("optiscaler: installed, update and suspect lines", () => {
   const inst = { installed: true, upscaler_label: "FSR 4", proxy: "dxgi.dll", version: "v0.9.5" };
   assert.deepEqual(optiscalerLine({ allowed: true, installed: inst }), {
     tone: "installed",
-    text: "FSR 4 - as dxgi.dll - v0.9.5",
+    text: "FSR 4 - v0.9.5",
   });
+  assert.ok(mainTabSafe(optiscalerLine({ allowed: true, installed: inst }).text), "1.22.4 (W19): no file name on the tab");
   assert.match(optiscalerLine({ allowed: true, installed: inst, update_available: true, latest: "v0.9.6" }).text, /update: v0\.9\.6/);
   const crashed = optiscalerLine({ allowed: true, installed: { ...inst, suspect: { kind: "crash" } } });
   assert.equal(crashed.tone, "suspect");
@@ -479,8 +484,12 @@ test("one layout on both pages: Steam's tab and card and the ROM page's use Mods
   for (const [name, src] of [["GameModsSection", steam], ["RomMods", rom]]) {
     assert.match(src, /from "\.\/ModsLook"/, `${name} uses the shared look`);
     assert.match(src, /<ModsRoot className="forge-tabpane">/, `${name}'s tab root`);
-    assert.match(src, /<Pane/, `${name}'s tab is in panes`);
-    assert.match(src, /<Summary /, `${name}'s tab opens with the summary`);
+    // 1.22.4 (Core 3.4.19, W19 parity spec): no panes on the tab; one heading
+    // on the page, then grey-caps kickers over the rows.
+    assert.ok(!/<Pane\b/.test(src), `${name}'s tab has no boxes`);
+    assert.match(src, /<ModsHeader\s/, `${name}'s tab opens with the heading`);
+    assert.match(src, /kicker=\{KICKER_ENHANCEMENTS\}/, `${name}: ENHANCEMENTS`);
+    assert.match(src, /kicker=\{KICKER_LIBRARY\}/, `${name}: LIBRARY`);
     assert.match(src, /<ModsCardButton /, `${name}'s card`);
     assert.match(src, /<CardFace/, `${name}'s card face`);
     assert.ok(!/\bAMBER\b|\bGREEN\b/.test(src), `${name}: status colours come from ROLE_COLOR`);
@@ -488,7 +497,50 @@ test("one layout on both pages: Steam's tab and card and the ROM page's use Mods
   }
   // The ROM tab draws no Decky default buttons and no crimson heading bars.
   assert.ok(!/DialogButton/.test(rom), "every ROM button is ModsLook's Btn");
-  assert.ok(!/function Heading|width: "3px"/.test(rom), "headings are Pane titles");
+  assert.ok(!/function Heading|width: "3px"/.test(rom), "no hand-made headings or bars");
+});
+
+test("W19 parity: the tab's heading and kickers, console rows on the ROM page, plumbing behind Details", () => {
+  assert.equal(MODS_TAB_HEADING, "Mods & Enhancements");
+  assert.equal(KICKER_ENHANCEMENTS, "Enhancements");
+  assert.equal(KICKER_LIBRARY, "Library");
+  const look = read("ModsLook.tsx");
+  assert.match(look, /\{MODS_TAB_HEADING\}/, "ModsHeader shows the one heading");
+  const css = modsCss();
+  assert.match(css, /\.\$\{KICKER\} \{ font-size: \$\{MODS_TEXT\.label\}px; font-weight: 700;[^\n]*text-transform: uppercase; color: \$\{STEEL_MUTED\};/);
+  // Wide rows: nothing at rest, the grey plate and the bar in a gutter on focus.
+  assert.match(css, /\.\$\{ROW\}\.\$\{NAVROW\} \{[\s\S]*padding: 0 \$\{L\.buttonPadXPx\}px 0 \$\{ROW_GUTTER_PX\}px !important;[\s\S]*background: transparent !important;/);
+  assert.match(css, /\$\{FOCUS\(`\.\$\{ROW\}\.\$\{NAVROW\}`\)\} \{ \$\{FOCUS_ROW\}; \}/);
+  assert.match(look, /ROW_GUTTER_PX = F\.row\.insetPx \+ F\.row\.barWidthPx \+ 12;/);
+  // Compact buttons: the 28 x 3 line, centred, inside the button.
+  assert.match(look, /const FOCUS_UNDER = focusCss\("under", F, \{ lineWidthPx: COMPACT_LINE_PX \}\);/);
+  assert.match(read("coreFocus.ts"), /export const COMPACT_LINE_PX = 28;/);
+  assert.match(read("coreFocus.ts"), /under: \{ heightPx: 3,/);
+  // The ROM tab's rows, and what it no longer shows.
+  const rom = readCode("RomMods.tsx");
+  const at = rom.indexOf('<ModsRoot className="forge-tabpane">');
+  const tab = rom.slice(at, rom.indexOf("</ModsRoot>", at));
+  assert.match(tab, /<NavRow title="HD Texture Packs" hint="Browse…"/);
+  assert.match(tab, /<NavRow title="Cheats & Patches" hint="Browse…"/);
+  assert.match(tab, /<NavRow title="Browse Community Mods"/);
+  assert.match(tab, /<NavRow title="Details"/);
+  for (const bad of [/Forge/, /PCSX2/, /RomM\b/, /Open folder/, /\.pnach/, /No mods installed/, /can't be read/, /<StatusText/, /Not offered/]) {
+    assert.ok(!bad.test(tab), `the ROM tab shows ${bad}`);
+  }
+  assert.match(rom, /if \(setting\.state !== "off"\) return null;/, "an unreadable setting is in Details");
+  assert.match(rom, /items\.push\(\{ label: `Not offered: \$\{o\.label\}`, text: o\.reason \}\)/, "Not offered reasons in Details, in full");
+  assert.match(rom, /label: groups\.mods\.length === 1 \? "Open folder"/, "Open folder is a Details action");
+  assert.match(rom, /"No mods installed by Forge yet\."/, "kept, in Details");
+  // The Steam tab has no Details of its own: nothing on it is plumbing.
+  const steam = readCode("GameModsSection.tsx");
+  const sat = steam.indexOf('<ModsRoot className="forge-tabpane">');
+  const stab = steam.slice(sat, steam.indexOf("</ModsRoot>", sat));
+  assert.ok(!/Forge|PCSX2|RomM\b/.test(stab));
+  // Words the tab never shows.
+  for (const ok of ["Ready", "HD Texture Packs", "Load Texture Replacements is off", "3 mods · 2 patches"]) assert.ok(mainTabSafe(ok), ok);
+  for (const bad of ["Ready · PCSX2", "No mods installed by Forge yet.", "Cheats and patches (.pnach)", "as dxgi.dll", "C:\\Emulation\\saves", "Synced with RomM"]) {
+    assert.ok(!mainTabSafe(bad), bad);
+  }
 });
 
 test("Core's corner rule: panes and the card on the float radius, buttons on the control radius, focus Core's standard", () => {
@@ -517,8 +569,8 @@ test("Core's corner rule: panes and the card on the float radius, buttons on the
   assert.ok(!/box-shadow: inset|translateY/.test(css), "no inset-shadow bar and no lift");
   const look = read("ModsLook.tsx");
   assert.match(look, /const FOCUS_ROW = focusCss\("row", F\);/);
-  assert.match(look, /const FOCUS_UNDER = focusCss\("under", F\);/);
-  assert.match(look, /const FOCUS_PRIMARY = primaryFocusCss\(CRIMSON, F\);/);
+  assert.match(look, /const FOCUS_UNDER = focusCss\("under", F, \{ lineWidthPx: COMPACT_LINE_PX \}\);/);
+  assert.match(look, /const FOCUS_PRIMARY = primaryFocusCss\(CRIMSON, F, COMPACT_LINE_PX\);/);
   assert.match(look, /const F = currentFocusStyle\(\);/, "Core's published values when it publishes them");
   assert.ok(!/::after|::before/.test(css), "no pseudo-element edges (Core UI removes them on focus)");
   assert.ok(!/outline: \d/.test(css), "no outline ring");
@@ -679,12 +731,10 @@ test("nothing on the tab can grow past the screen: width-bound root, wrapping ac
   assert.ok(MODS_LOOK.gridMinPx * 4 + MODS_LOOK.gapPx * 3 <= 1273 - 2 * MODS_LOOK.panePadXPx, "four buttons across the TV's pane");
   const rom = readCode("RomMods.tsx");
   assert.ok(!/flexWrap: "wrap"/.test(rom), "the ROM tab's buttons are in grids");
-  assert.match(rom, /<ButtonRow>\s*\{links\.map/, "links are a grid too");
   assert.ok(!/line\(`\$\{t\.label\}: \$\{failure/.test(rom), "a failure is never a raw one-liner");
-  assert.match(rom, /<StatusText key=\{o\.label\} prefix=\{o\.label\} text=\{o\.reason\}/, "Not offered reasons are plain sentences");
-  assert.match(rom, /color=\{WARNING\}/, "a setting that is off or unreadable is a grey warning");
+  assert.match(rom, /color=\{WARNING\}/, "a setting that is off is a grey warning");
   const look = read("ModsLook.tsx");
-  assert.match(look, /<StatusText text=\{status\.text\} color=\{ROLE_COLOR\[status\.role\]\} \/>/, "the summary's status line");
+  assert.match(look, /<StatusText text=\{status\.text\} color=\{ROLE_COLOR\[status\.role\]\} \/>/, "the heading's status line");
   assert.match(look, /\{plainError\(status\.text\)\.text\}/, "the card shows the plain sentence only");
 });
 

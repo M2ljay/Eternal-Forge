@@ -8,7 +8,7 @@
 // the user's own files in Downloads. Installing goes through The Collector's
 // preview and install (collectorBridge.runRomInstall); Forge remembers what
 // it installed (py_modules/rom_mods.py) for the card and for updates.
-import { ButtonItem, ConfirmModal, Focusable, ModalRoot, Navigation, TextField, showModal } from "@decky/ui";
+import { ButtonItem, ConfirmModal, ModalRoot, Navigation, TextField, showModal } from "@decky/ui";
 import { toaster } from "@decky/api";
 import { Component, ErrorInfo, ReactNode, useEffect, useRef, useState } from "react";
 
@@ -70,14 +70,15 @@ import {
   isOk,
   readCollectorMods,
   romCardSummary,
+  romTabStatus,
   runRomInstall,
   runRomRemove,
   targetsFor,
 } from "./collectorBridge";
-import { FORGE_STEEL, MODS_TAB_TITLE, toneRole } from "./forgeRules";
+import { FORGE_STEEL, KICKER_ENHANCEMENTS, KICKER_LIBRARY, MODS_TAB_TITLE, mainTabSafe, toneRole } from "./forgeRules";
 import { fmtBytes } from "./gamebanana";
-import { Btn, ButtonRow, CardFace, ItemLine, Line, ModsCardButton, ModsRoot, Note, Pane, ROLE_COLOR, StatusText, Summary, TEXT } from "./ModsLook";
-import { CRIMSON_TEXT, STEEL_MUTED, WHITE } from "./palette";
+import { Btn, CardFace, DetailItem, ItemLine, Line, ModsCardButton, ModsHeader, ModsRoot, NavRow, Note, ROLE_COLOR, Section, showDetailsSheet } from "./ModsLook";
+import { CRIMSON_TEXT, STEEL_MUTED } from "./palette";
 
 const win = (): any => globalThis as any;
 const bridge = (): CollectorModsApi | undefined => readCollectorMods(win());
@@ -205,13 +206,10 @@ class RomBoundary extends Component<{ children: ReactNode }, { failed: boolean }
 const WARNING = ROLE_COLOR.warning;
 const SUCCESS = ROLE_COLOR.success;
 
-/** One line of text, cut with an ellipsis (ModsLook's TEXT). */
-function line(text: ReactNode, color: string = FORGE_STEEL) {
-  return (
-    <div className={TEXT} style={{ color }}>
-      {text}
-    </div>
-  );
+/** A mod's name on the main tab: a file's extension dropped ("pack.zip" ->
+ * "pack"), since the tab shows no file names (1.22.4, W19). */
+function shownName(name: string): string {
+  return String(name ?? "").replace(/\.(zip|7z|rar|pnach|cht|txt|ips|bps|ups|ini|yml|yaml)$/i, "");
 }
 
 function sourceName(s: RomSource): string {
@@ -816,19 +814,6 @@ function openLink(l: LinkOut): void {
   }
 }
 
-function Links({ links }: { links?: LinkOut[] }) {
-  if (!links?.length) return null;
-  return (
-    <ButtonRow>
-      {links.map((l) => (
-        <Btn key={l.url} onClick={() => openLink(l)}>
-          {l.label}
-        </Btn>
-      ))}
-    </ButtonRow>
-  );
-}
-
 // ---- GameHacking.org (PS2 .pnach, personal use) ---------------------------------------
 // Only on the user's press, for this one game; the backend reads robots.txt
 // first, spaces its few requests and caches a week (py_modules/gamehacking.py).
@@ -1042,18 +1027,17 @@ function RomModsTab({ ctx }: { ctx: RomPageContext }) {
   /** The emulator switch a group needs (Load Custom Textures, Enable Cheats). */
   const SettingLine = ({ targetId, setting, cheats }: { targetId: string; setting?: ModSettingLike | null; cheats: boolean }) => {
     if (!setting) return null;
-    if (setting.state === "on") return line(`${setting.label}: on`, SUCCESS);
+    // 1.22.4 (W19): "on" and "can't be read" are in Details; the main tab
+    // shows a setting only when it is off, because then something won't load.
+    if (setting.state !== "off") return null;
     return (
-      <Line
-        text={setting.state === "off" ? `${setting.label} is off: these won't load until it is on.` : `${setting.label}: can't be read`}
-        color={WARNING}
-      >
-        {setting.state === "off" && setting.can_enable && b?.enableSetting ? (
+      <Line text={`${setting.label} is off: these won't load until it is on.`} color={WARNING}>
+        {setting.can_enable && b?.enableSetting ? (
           <Btn disabled={busy} onClick={() => enableSetting(targetId, setting, cheats)}>
             Turn on
           </Btn>
         ) : (
-          setting.state === "off" && <span style={{ color: STEEL_MUTED, flex: "0 0 auto" }}>turn it on in the emulator</span>
+          <span style={{ color: STEEL_MUTED, flex: "0 0 auto" }}>turn it on in the emulator</span>
         )}
       </Line>
     );
@@ -1071,32 +1055,25 @@ function RomModsTab({ ctx }: { ctx: RomPageContext }) {
       await refreshBuiltins(ctx.appId);
     });
 
-  /** One group's built-in entries across every toggle list. */
+  /** One group's built-in entries across every toggle list. A list that
+   * can't be read, and why one is read-only, are in Details (1.22.4, W19). */
   const builtinRows = (group: "cheats" | "patches") => {
     const rows: ReactNode[] = [];
     for (const t of groups.toggles) {
       const ans = st.builtins?.[t.target_id];
-      if (!ans) continue;
-      if (!isOk(ans)) {
-        if (group === "cheats") rows.push(<StatusText key={`${t.target_id}-err`} prefix={t.label} text={failure(ans).message} color={STEEL_MUTED} title={t.label} />);
-        continue;
-      }
+      if (!ans || !isOk(ans)) continue;
       const list = ans as BuiltinsList;
       const entries = list.entries.filter((e) => builtinGroup(list.target_id, e) === group);
       if (!entries.length) continue;
-      rows.push(
-        <div key={`${t.target_id}-h`} className={TEXT} style={{ color: STEEL_MUTED }}>
-          {t.label}
-          {list.editable ? "" : ` · read-only: ${list.reason ?? ""}`}
-        </div>
-      );
       for (const e of entries) {
         const block = toggleBlock(list, e);
+        const meta = [e.description, ...e.notes].filter((x) => x && mainTabSafe(x));
+        if (block) meta.push("Read-only · see Details");
         rows.push(
           <ItemLine
             key={`${t.target_id}/${e.entry_id}`}
             name={e.name}
-            meta={[e.description, ...e.notes, block].filter(Boolean).join(" · ") || undefined}
+            meta={meta.join(" · ") || undefined}
           >
             <Btn
               primary={e.enabled}
@@ -1192,8 +1169,8 @@ function RomModsTab({ ctx }: { ctx: RomPageContext }) {
     return (
       <ItemLine
         key={rec.id}
-        name={rec.name}
-        meta={[sourceName(rec.source), rec.target_label, rec.version && `v${rec.version}`].filter(Boolean).join(" · ")}
+        name={shownName(rec.name)}
+        meta={[sourceName(rec.source), rec.target_label, rec.version && `v${rec.version}`].filter((x) => x && mainTabSafe(String(x))).join(" · ")}
       >
         {u && (rec.source === "gamebanana" || rec.source === "nexus") && (
           <Btn primary disabled={busy} onClick={() => update(rec, u)}>
@@ -1206,110 +1183,172 @@ function RomModsTab({ ctx }: { ctx: RomPageContext }) {
       </ItemLine>
     );
   };
-  const otherRow = (o: { target: ModTarget; name: string }) => (
-    <Line key={`${o.target.target_id}/${o.name}`} text={`${o.name} · ${o.target.label}`}>
-      <Btn disabled={busy || !b?.remove} onClick={() => removeOther(o.target, o.name)}>
-        Remove
-      </Btn>
-    </Line>
-  );
-
   const cheatRows = builtinRows("cheats");
   const patchRows = builtinRows("patches");
   const fetchable = emulator === "azahar" || emulator === "retroarch";
   const omitted: { label: string; reason: string }[] = answer?.omitted ?? [];
   const modOthers = othersIn(groups.mods);
   const cheatOthers = othersIn(groups.cheatFiles);
+  const ghOn = emulator === "pcsx2" && Boolean(gh?.available && gh.enabled);
 
-  const showCheats = groups.cheatFiles.length > 0 || cheatRows.length > 0 || Boolean(CHEAT_LINKS[emulator]);
-  const status = { text: summary.status.text, role: toneRole(summary.status.tone) };
+  // ---- 1.22.4 (W19 parity spec): console rows, plumbing behind Details ----
+  // The main tab names no plugin, emulator or server, and shows no folder,
+  // file name or error text: "HD Texture Packs · Browse…", "Cheats & Patches ·
+  // Browse…", "Browse Community Mods", the mods themselves, and Details.
+  const textureLinks = MOD_LINKS[emulator] ?? [];
+  const showTextures = textureLinks.length > 0 || groups.mods.some((t) => /texture/i.test(t.label));
+  const browseTextures = () =>
+    void run(async () => {
+      const pick = await choose<() => Promise<void>>(
+        "HD Texture Packs",
+        [
+          ...textureLinks.map((l) => ({ label: l.label, description: l.note, value: async () => openLink(l) })),
+          ...(canMods ? [{ label: "From your Downloads", description: "A pack you saved in Downloads", value: () => fromDownloads(ctx) }] : []),
+        ],
+        canMods ? undefined : "Install the game to add texture packs."
+      );
+      if (pick) await pick();
+    });
+
+  const cheatActions: { label: string; description?: string; value: () => Promise<void> }[] = [];
+  for (const t of groups.cheatFiles) {
+    if (!can) break;
+    if (fetchable)
+      cheatActions.push({
+        label: emulator === "azahar" ? "Find cheats (CTRPF)" : "Find cheats (libretro)",
+        description: groups.cheatFiles.length > 1 ? t.label : undefined,
+        value: () => findCheats(ctx, emulator, gameId, t),
+      });
+    if (ghOn)
+      cheatActions.push({
+        label: "Find cheats (GameHacking.org)",
+        description: "Fetched only when you pick this",
+        value: () => fromGameHacking(ctx, gameId, t),
+      });
+    cheatActions.push({
+      label: "Cheat file from Downloads",
+      description: groups.cheatFiles.length > 1 ? t.label : undefined,
+      value: () => cheatFromDownloads(ctx, t),
+    });
+  }
+  for (const l of CHEAT_LINKS[emulator] ?? []) cheatActions.push({ label: l.label, description: l.note, value: async () => openLink(l) });
+  const showCheats = cheatActions.length > 0 || cheatRows.length > 0 || patchRows.length > 0;
+  const browseCheats = () =>
+    void run(async () => {
+      const pick = await choose("Cheats & Patches", cheatActions, groups.cheatFiles.length > 0 ? warning : undefined);
+      if (pick) await pick();
+    });
+
+  const showCommunity = groups.mods.length > 0;
+  const browseCommunity = () =>
+    void run(async () => {
+      const pick = await choose<() => Promise<void>>("Community Mods", [
+        { label: "GameBanana", value: () => fromGameBanana(ctx) },
+        { label: "Nexus Mods", value: () => fromNexus(ctx) },
+        { label: "From your Downloads", description: "A mod you saved in Downloads", value: () => fromDownloads(ctx) },
+      ]);
+      if (pick) await pick();
+    });
+
+  const others = [...modOthers, ...cheatOthers];
+  const manageOthers = () =>
+    void run(async () => {
+      const pick = await choose(
+        "Other files",
+        others.map((o) => ({ label: o.name, description: o.target.label, value: o })),
+        "Files in the mod and cheat folders that were added some other way. Pick one to remove it (it is backed up first)."
+      );
+      if (pick) removeOther(pick.target, pick.name);
+    });
+
+  const settingText = (x?: ModSettingLike | null) =>
+    x ? `${x.label}: ${x.state === "on" ? "on" : x.state === "off" ? "off" : "can't be read"}` : "";
+  const openDetails = () => {
+    const items: DetailItem[] = [];
+    const emuLabel = String(answer?.emulator?.label ?? answer?.emulator?.id ?? "");
+    if (emuLabel) items.push({ label: "Emulator", text: [emuLabel, gameId && `game ID ${gameId}`].filter(Boolean).join(" · ") });
+    if (ctx.platformName) items.push({ label: "Platform", text: String(ctx.platformName) });
+    items.push({ label: "Status", text: summary.status.text });
+    if (st.targets !== undefined && !isOk(st.targets)) {
+      const f = failure(st.targets, "No mod folder");
+      items.push({ label: "Mod folders", text: `${f.message}${f.reason ? ` (${f.reason})` : ""}` });
+    }
+    if (answer?.note) items.push({ label: "Note", text: String(answer.note) });
+    for (const t of targets) {
+      const ans = st.builtins?.[t.target_id];
+      const bits = [
+        t.file_name ? `saved as ${t.file_name}` : "",
+        settingText(t.setting),
+        t.installed?.length ? `${t.installed.length} item(s) in it` : "",
+        ...(t.notes ?? []),
+        ans && !isOk(ans) ? `can't be read: ${failure(ans).message}` : "",
+        ans && isOk(ans) && !(ans as BuiltinsList).editable ? `read-only: ${(ans as BuiltinsList).reason ?? ""}` : "",
+        ans && isOk(ans) ? settingText((ans as BuiltinsList).setting) : "",
+      ].filter(Boolean);
+      items.push({ label: t.label, text: bits.join("\n") || "Ready" });
+    }
+    if (canMods && modRecords.length === 0) items.push({ label: "Installed by Forge", text: "No mods installed by Forge yet." });
+    if (ghOn) items.push({ label: "GameHacking.org", text: "Cheats from GameHacking.org are fetched only when you press Find." });
+    for (const o of omitted) items.push({ label: `Not offered: ${o.label}`, text: o.reason });
+    const actions =
+      b?.openFolder && groups.mods.length > 0
+        ? groups.mods.map((t) => ({
+            label: groups.mods.length === 1 ? "Open folder" : `Open folder: ${t.label}`,
+            run: () => void run(async () => void (await b.openFolder!(ctx.appId, t.target_id))),
+          }))
+        : [];
+    showDetailsSheet("Mods: details", items, actions);
+  };
+
+  const status = romTabStatus({
+    installed: ctx.installed,
+    records,
+    updates: Object.keys(st.updates).length,
+    targets: st.targets,
+    bridge: Boolean(b),
+    builtins: st.builtins,
+  });
   const noMods = summary.counts === countsLine(0, 0, 0);
-  // The same layout as the Steam page's tab (GameModsSection.tsx): the summary
-  // pane, then one square gunmetal pane per group, on the page's black.
+  const modSettings = groups.mods.map((t) => <SettingLine key={`${t.target_id}-set`} targetId={t.target_id} setting={t.setting} cheats={false} />);
+  const cheatSettings = [
+    ...groups.cheatFiles.map((t) => <SettingLine key={`${t.target_id}-set`} targetId={t.target_id} setting={t.setting} cheats />),
+    ...groups.toggles.map((t) => {
+      const ans = st.builtins?.[t.target_id];
+      const list = ans && isOk(ans) ? (ans as BuiltinsList) : undefined;
+      if (!list || !list.entries.length) return null;
+      return <SettingLine key={`${t.target_id}-set`} targetId={t.target_id} setting={list.setting ?? t.setting} cheats={list.target_id !== "patches"} />;
+    }),
+  ];
+  const installed = [...modRecords, ...cheatRecords];
+  // The same layout as the Steam page's tab (GameModsSection.tsx): the heading
+  // and status line, then the rows under their kickers, on the page itself.
   return (
     <ModsRoot className="forge-tabpane">
-      <Pane>
-        <Summary counts={noMods ? "No mods yet" : summary.counts} updates={summary.updates} aside={ctx.platformName} status={status} empty={noMods} />
-      </Pane>
+      <ModsHeader
+        counts={noMods ? "No mods yet" : summary.counts}
+        updates={summary.updates}
+        aside={ctx.platformName}
+        status={{ text: status.text, role: toneRole(status.tone) }}
+      />
 
-      <Pane title="Mods">
-        {groups.mods.length > 0 && line(`Folders: ${groups.mods.map((t) => t.label).join(", ")}`, STEEL_MUTED)}
-        {groups.mods.map((t) => (
-          <SettingLine key={`${t.target_id}-set`} targetId={t.target_id} setting={t.setting} cheats={false} />
-        ))}
-        <ButtonRow>
-          <Btn fill disabled={!canMods || busy} onClick={() => void run(() => fromGameBanana(ctx))}>
-            GameBanana
-          </Btn>
-          <Btn fill disabled={!canMods || busy} onClick={() => void run(() => fromNexus(ctx))}>
-            Nexus Mods
-          </Btn>
-          <Btn fill disabled={!canMods || busy} onClick={() => void run(() => fromDownloads(ctx))}>
-            My Downloads
-          </Btn>
-          {b?.openFolder && groups.mods.length > 0 && (
-            <Btn
-              fill
-              disabled={busy}
-              onClick={() =>
-                void run(async () => {
-                  const t = groups.mods.length === 1 ? groups.mods[0] : await choose("Open which folder?", groups.mods.map((x) => ({ label: x.label, value: x })));
-                  if (t) await b.openFolder!(ctx.appId, t.target_id);
-                })
-              }
-            >
-              Open folder
-            </Btn>
-          )}
-        </ButtonRow>
-        {canMods && <Links links={MOD_LINKS[emulator]} />}
-        {modRecords.length === 0 && canMods && line("No mods installed by Forge yet.", STEEL_MUTED)}
-        {modRecords.map(recordRow)}
-        {modOthers.length > 0 && line("Other files in the mod folders", WHITE)}
-        {modOthers.map(otherRow)}
-      </Pane>
-
-      {showCheats && (
-        <Pane title="Cheats">
-          {(groups.cheatFiles.length > 0 || cheatRows.length > 0) && <Note color={WARNING}>{warning}</Note>}
-          {groups.cheatFiles.map((t) => (
-            <Focusable key={t.target_id} flow-children="column" style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-              {line(`${t.label}${t.file_name ? ` · saved as ${t.file_name}` : ""}`, STEEL_MUTED)}
-              <ButtonRow>
-                {fetchable && (
-                  <Btn fill disabled={!can || busy} onClick={() => void run(() => findCheats(ctx, emulator, gameId, t))}>
-                    {emulator === "azahar" ? "Find cheats (CTRPF)" : "Find cheats (libretro)"}
-                  </Btn>
-                )}
-                {emulator === "pcsx2" && gh?.available && gh.enabled && (
-                  <Btn fill disabled={!can || busy} onClick={() => void run(() => fromGameHacking(ctx, gameId, t))}>
-                    Find cheats (GameHacking.org)
-                  </Btn>
-                )}
-                <Btn fill disabled={!can || busy} onClick={() => void run(() => cheatFromDownloads(ctx, t))}>
-                  Cheat file from Downloads
-                </Btn>
-              </ButtonRow>
-              {emulator === "pcsx2" && gh?.available && gh.enabled && line("Cheats from GameHacking.org (fetched only when you press Find).", STEEL_MUTED)}
-              <SettingLine targetId={t.target_id} setting={t.setting} cheats />
-            </Focusable>
-          ))}
-          <Links links={CHEAT_LINKS[emulator]} />
-          {cheatRecords.map(recordRow)}
-          {cheatOthers.map(otherRow)}
+      {(showTextures || showCheats) && (
+        <Section kicker={KICKER_ENHANCEMENTS}>
+          {showTextures && <NavRow title="HD Texture Packs" hint="Browse…" disabled={busy} onClick={browseTextures} />}
+          {showTextures && modSettings}
+          {showCheats && cheatActions.length > 0 && <NavRow title="Cheats & Patches" hint="Browse…" disabled={busy} onClick={browseCheats} />}
+          {patchRows}
           {cheatRows}
-        </Pane>
+          {showCheats && cheatSettings}
+        </Section>
       )}
 
-      {patchRows.length > 0 && <Pane title="Built-in patches">{patchRows}</Pane>}
-
-      {omitted.length > 0 && (
-        <Pane title="Not offered">
-          {omitted.map((o) => (
-            <StatusText key={o.label} prefix={o.label} text={o.reason} color={STEEL_MUTED} title={o.label} />
-          ))}
-        </Pane>
-      )}
+      <Section kicker={KICKER_LIBRARY}>
+        {showCommunity && <NavRow title="Browse Community Mods" disabled={!canMods || busy} onClick={browseCommunity} />}
+        {!showTextures && modSettings}
+        {installed.map(recordRow)}
+        {others.length > 0 && <NavRow title="Other files" hint="Manage…" meta={others.length} disabled={busy} onClick={manageOthers} />}
+        <NavRow title="Details" hint={status.details ? "More about this game's status" : "Folders and settings"} onClick={openDetails} />
+      </Section>
 
       <Note>Before anything is installed or switched you see what will change, and anything replaced or removed is backed up first.</Note>
     </ModsRoot>

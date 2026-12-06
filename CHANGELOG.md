@@ -3,6 +3,32 @@
 Forge's earlier builds are described commit by commit (`1.21.40-anygame.N`).
 From here on each GitHub release of M2ljay/Eternal-Forge has a section.
 
+## 1.22.4
+
+Game-view parity with Core 3.4.19 (Gemini's W19 spec, section 3 "Mods"):
+
+- Mods tab, Steam and ROM pages: no more dark boxes (one on Steam, three
+  stacked on ROM pages). Everything sits on the starfield under one heading,
+  "Mods & Enhancements", with the counts and status on the line under it and
+  grey-caps ENHANCEMENTS and LIBRARY over the rows.
+- Focus: wide rows the grey plate with the crimson bar in a gutter of its own;
+  compact buttons a short 28 x 3 px crimson line underneath, inside the button.
+- ROM page: console rows instead of plumbing. "HD Texture Packs · Browse…",
+  "Cheats & Patches · Browse…" and "Browse Community Mods" open a short list of
+  sources (GameBanana, Nexus Mods, your Downloads, the texture and cheat sites).
+  "No mods installed by Forge yet", "Open folder", "Load Texture Replacements:
+  can't be read" and the .pnach / CRC text left the tab; they are under
+  Details, with the emulator, the folders, each setting, why something isn't
+  offered, and Open folder. A setting that is off still shows, with Turn on.
+- The main tab no longer names Forge, PCSX2 or RomM, nor shows file paths or
+  extensions: the status reads "Ready" (the Activity card keeps
+  "Ready · PCSX2"), a mod installed from a file drops its extension, and files
+  added some other way are under "Other files · Manage…".
+- Steam page: Upscaling no longer shows OptiScaler's file name ("as
+  dxgi.dll"); it is in More....
+- Class names Core keys on are unchanged; new ones: `forge-title`,
+  `forge-kicker`, `forge-section`, `forge-navrow`.
+
 ## 1.22.3
 
 - Quick Access: the "Forge" title sits where every plugin's title does (it was

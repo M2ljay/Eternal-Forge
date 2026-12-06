@@ -157,23 +157,26 @@ snapshots of a Steam game page at the TV's 1348 px viewport.
 
 | Part | Rule |
 |---|---|
-| Page | the page's own AMOLED black (and Core's stars); Forge paints no background behind the panes |
-| Pane | gunmetal `#1A1D21`, Core's float radius, 16 x 20 px padding, 8 px between rows and between panes |
-| Heading | 18px/500 white (Steam's section heading); no accent bar |
+| Page | the page's own AMOLED black (and Core's stars); since 1.22.4 (Core 3.4.19, W19 parity spec) the **tab has no panes**: everything sits on the starfield |
+| Heading | one Title Case heading on both pages, *Mods & Enhancements* (`MODS_TAB_HEADING`, class `forge-title`), 18px/500 white; no accent bar. Under it one line: the counts and the status |
+| Kicker | `forge-kicker`: 12px/700 grey caps over each group, *ENHANCEMENTS* and *LIBRARY* (`forge-section` holds a kicker and its rows) |
+| Wide row | `forge-row forge-navrow`: nothing at rest, 40 px tall, the title white and a grey hint after it (*HD Texture Packs · Browse…*); focus is the grey plate `#4B545D` and the crimson `#E0314A` bar, the text starting clear of the bar in its own gutter (`ROW_GUTTER_PX`). The mod switch rows use the same gutter |
+| Pane | `forge-pane` (gunmetal, Core's float radius) is kept for anything that still wants a box; neither tab uses it since 1.22.4 |
 | Label | 12px/700 uppercase, 0.5px tracking, hint `#9AA4AE` (Steam's tab titles and LAST PLAYED) |
 | Text | 16px steel `#C9D1D9`, one line with an ellipsis; secondary lines hint |
 | Button | raised `#2A2F36`, Core's control radius, 40 px tall, 16px steel text, one line; the primary action crimson with white text. Equal buttons sit in a grid that fits the pane |
-| Button focus | Core's `under` form: the grey fill, white text, a 3 px crimson line underneath; the primary keeps its crimson and takes a white line, like Core's Play. A row (a mod's switch) takes the `row` form |
+| Button focus | Core's `under` form: the grey fill, white text, and since 1.22.4 a short 28 x 3 px crimson line, centred, 4 px up inside the button (`COMPACT_LINE_PX`); the primary keeps its crimson and takes a white line, like Core's Play. A row (a mod's switch, a wide row) takes the `row` form |
 | Chip | Core's small radius, 12px/700 uppercase; *N updates* is crimson with white text |
 | Card | Core's card style (Core's How long to beat card): gunmetal, `var(--core-radius-float, 10px)` (the only rounded thing: it floats), 22 x 24 px padding, at most 440 px wide among Steam's sections; 13px/600 uppercase hint label at 0.14em, a 30px/600 white count, a 16px status line that wraps to two lines, and the **X Mods** prompt on its own line, right-aligned. In The Collector's card slot it fills the slot (covering its 4 px padding), its lines from the top: 24 px top padding (the label's 22 px line starts 20 px below the slot, as The Collector's card titles), 22 px sides, 14 px bottom, the prompt at the foot; the slot is at least 164 px tall and the row decides its height, never its text |
 | Card focus | Core's `row` form: the grey fill and a 3 px crimson bar on the left; never a ring or a lift |
-| Empty tab | with nothing installed, "No mods yet" is the summary pane's heading (18px/500 white) over a hint line |
+| Empty tab | with nothing installed, the line under the heading reads *No mods yet* and the status (*Not set up yet*) |
+| Main tab text | never the plugin's name, the emulator (*PCSX2*), the server (*RomM*), a folder, a path, a file name or an extension, or raw error text (`MAIN_TAB_BANNED` / `mainTabSafe`); those are behind the ROM tab's **Details** row (`showDetailsSheet`) or a modal |
 
 **Status colours on the game page** (the user's call, anygame.81): crimson
 only for attention (errors, conflicts, problems, the anti-cheat lock;
 `CRIMSON_TEXT` as words, `CRIMSON` as a fill); Core's success green
 `#6FA37F` (`CORE.ok` in Core's `corePalette.ts`) for success (*Up to date*,
-*Ready · PCSX2*, *Load order OK*, an installed OptiScaler); warnings grey
+*Ready* (the card: *Ready · PCSX2*), *Load order OK*, an installed OptiScaler); warnings grey
 (the hint colour: *Updates waiting*, a setting that is off or cannot be read,
 the crash offer, the cheat warning); neutral text steel. **Never amber on the
 Mods tab or card.** The *N updates* chip stays crimson. `toneRole` in

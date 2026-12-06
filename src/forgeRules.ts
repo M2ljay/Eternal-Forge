@@ -347,7 +347,8 @@ export function optiscalerLine(s: OptiScalerLineInput): { tone: "refused" | "sus
     };
   }
   if (inst.installed) {
-    const parts = [inst.upscaler_label || "Upscaler", `as ${inst.proxy}`];
+    // The file name it is installed under (dxgi.dll) is in More..., not on the tab.
+    const parts = [inst.upscaler_label || "Upscaler"];
     if (inst.version) parts.push(inst.version);
     let text = parts.join(" - ");
     if (s.update_available && s.latest) text += ` (update: ${s.latest})`;
@@ -741,3 +742,20 @@ export function cardPress(o: { mode: SectionMode; steamTab: boolean }): "tab" | 
  * Collector's game page. */
 export const MODS_TAB_ID = "forge-mods";
 export const MODS_TAB_TITLE = "Mods";
+
+/** The Mods tab's look on both pages since 1.22.4 (Core 3.4.19, W19 parity
+ * spec): no panes, one Title Case heading straight on the page, then grey-caps
+ * kickers over the rows. */
+export const MODS_TAB_HEADING = "Mods & Enhancements";
+export const KICKER_ENHANCEMENTS = "Enhancements";
+export const KICKER_LIBRARY = "Library";
+
+/** Words the main Mods tab never shows (W19): the plugin's own name, the
+ * emulator, the server, file extensions and paths. Technical text goes behind
+ * Details. */
+export const MAIN_TAB_BANNED = /\bForge\b|PCSX2|RomM|\.(pnach|dll|zip|7z|rar|ips|bps|ups|cht|txt|ini|yml|yaml)\b|[A-Za-z]:[\\/]|\\/;
+
+/** True when *text* may stand on the main tab as it is. */
+export function mainTabSafe(text: string): boolean {
+  return !MAIN_TAB_BANNED.test(String(text ?? ""));
+}

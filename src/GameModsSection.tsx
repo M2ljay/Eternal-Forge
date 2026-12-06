@@ -55,6 +55,9 @@ import {
 import {
   AntiCheatVerdict,
   CardInput,
+  DetailLine,
+  KICKER_ENHANCEMENTS,
+  KICKER_LIBRARY,
   MODS_TAB_ID,
   MODS_TAB_TITLE,
   activeLabel,
@@ -92,7 +95,7 @@ import { notifyGameStateChanged, setBrowseGame, setDetailOrigin, setSelectedMod,
 import { pushFromGamePage } from "./Tabs";
 import { backupBeforeChange, openRestoreSaves, subscribeSaveBackups } from "./SaveBackup";
 import { STEEL_MUTED, WHITE } from "./palette";
-import { Btn, CARD_WRAP, CardFace, Chip, Line, ModsCardButton, ModsRoot, Pane, ROLE_COLOR, ROW, Summary, TEXT } from "./ModsLook";
+import { Btn, CARD_WRAP, CardFace, Chip, Line, ModsCardButton, ModsHeader, ModsRoot, ROLE_COLOR, ROW, ROW_GUTTER_PX, Section, TEXT } from "./ModsLook";
 import { setUpGame } from "./ExperimentalSetup";
 import { noteOptiScaler, subscribeOptiScaler } from "./optiscaler";
 import { openForgeLoadOrder, openProfiles } from "./ForgeLoadOrder";
@@ -452,118 +455,122 @@ function ModsCard({ appId, view }: { appId: number; view: "card" | "tab" }) {
 
   const saveLine = saveBackupLine(savesFound, saves?.game, now);
 
-  const detailsBody = (
-    <Focusable flow-children="column" style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-            {detailLines(card).map((kind) => {
-              switch (kind) {
-                case "lock":
-                  return (
-                    <Line key={kind} label="Anti-cheat" text={lockSummary(ac)} color={ROLE_COLOR.attention}>
-                      {lockLineActions({ locked, managed: Boolean(game), enabledCount, overrideOn: false }).map((a) =>
-                        a === "switch-off" ? (
-                          <Button key={a} primary disabled={busy} onClick={allOff}>
-                            Switch {enabledCount} off
-                          </Button>
-                        ) : a === "why" ? (
-                          <Button key={a} onClick={lockWhy}>
-                            Why?
-                          </Button>
-                        ) : null
-                      )}
-                    </Line>
-                  );
-                case "override":
-                  return (
-                    <Line key={kind} label="Anti-cheat" text={overrideOnLabel(ac)} color={ROLE_COLOR.attention}>
-                      {lockLineActions({ locked: false, managed: Boolean(game), enabledCount, overrideOn: true }).map((a) =>
-                        a === "lock-again" ? (
-                          <Button key={a} disabled={busy} onClick={relock}>
-                            Lock mods again
-                          </Button>
-                        ) : a === "why" ? (
-                          <Button key={a} onClick={lockWhy}>
-                            Why?
-                          </Button>
-                        ) : null
-                      )}
-                    </Line>
-                  );
-                case "offer":
-                  return (
-                    <Line key={kind} label="Crashes" text="Closed early twice since its mods changed" color={ROLE_COLOR.warning}>
-                      <Button primary disabled={busy} onClick={offerRestore}>
-                        Restore...
-                      </Button>
-                      <Button disabled={busy} onClick={() => void run(async () => void (await forgeGuardDismiss(appId)))}>
-                        Not now
-                      </Button>
-                      <Button
-                        onClick={() =>
-                          showWhy(
-                            "Restore last working mods?",
-                            `${game?.displayName ?? "This game"} closed early twice since its mods changed. ` +
-                              "Going back only switches mods on and off; nothing is deleted."
-                          )
-                        }
-                      >
-                        Why?
-                      </Button>
-                    </Line>
-                  );
-                case "undo":
-                  return (
-                    <Line key={kind} label="Crashes" text="Last working mods restored">
-                      <Button disabled={busy} onClick={undoRestore}>
-                        Undo restore
-                      </Button>
-                    </Line>
-                  );
-                case "mods":
-                  return (
-                    <ModList
-                      key={kind}
-                      list={list}
-                      loaded={Boolean(mods)}
-                      updates={updates}
-                      busy={busy}
-                      locked={locked}
-                      onToggle={toggle}
-                      onOpen={openMod}
-                      onStore={openStore}
-                      onManager={openManager}
-                    />
-                  );
-                case "saves":
-                  return saveLine ? (
-                    <Line
-                      key={kind}
-                      label="Saves"
-                      text={
-                        <>
-                          {saveLine.text}
-                          {saveLine.failed && <span style={{ color: ROLE_COLOR.warning }}> · {saveLine.failed}</span>}
-                        </>
-                      }
-                    >
-                      <Button disabled={busy} onClick={restoreSaves}>
-                        Restore saves...
-                      </Button>
-                    </Line>
-                  ) : null;
-                case "upscaling":
-                  return <UpscalingEntry key={kind} appId={appId} game={game} />;
-                case "loadorder":
-                  return <LoadOrderEntry key={kind} appId={appId} game={game} locked={locked} />;
-                case "setup":
-                  return (
-                    <Line key={kind} label="Setup" text="Mods are not set up for this game yet">
-                      <Button onClick={openSetup}>Set up...</Button>
-                    </Line>
-                  );
+  const renderLine = (kind: DetailLine): ReactNode => {
+    switch (kind) {
+      case "lock":
+        return (
+          <Line key={kind} label="Anti-cheat" text={lockSummary(ac)} color={ROLE_COLOR.attention}>
+            {lockLineActions({ locked, managed: Boolean(game), enabledCount, overrideOn: false }).map((a) =>
+              a === "switch-off" ? (
+                <Button key={a} primary disabled={busy} onClick={allOff}>
+                  Switch {enabledCount} off
+                </Button>
+              ) : a === "why" ? (
+                <Button key={a} onClick={lockWhy}>
+                  Why?
+                </Button>
+              ) : null
+            )}
+          </Line>
+        );
+      case "override":
+        return (
+          <Line key={kind} label="Anti-cheat" text={overrideOnLabel(ac)} color={ROLE_COLOR.attention}>
+            {lockLineActions({ locked: false, managed: Boolean(game), enabledCount, overrideOn: true }).map((a) =>
+              a === "lock-again" ? (
+                <Button key={a} disabled={busy} onClick={relock}>
+                  Lock mods again
+                </Button>
+              ) : a === "why" ? (
+                <Button key={a} onClick={lockWhy}>
+                  Why?
+                </Button>
+              ) : null
+            )}
+          </Line>
+        );
+      case "offer":
+        return (
+          <Line key={kind} label="Crashes" text="Closed early twice since its mods changed" color={ROLE_COLOR.warning}>
+            <Button primary disabled={busy} onClick={offerRestore}>
+              Restore...
+            </Button>
+            <Button disabled={busy} onClick={() => void run(async () => void (await forgeGuardDismiss(appId)))}>
+              Not now
+            </Button>
+            <Button
+              onClick={() =>
+                showWhy(
+                  "Restore last working mods?",
+                  `${game?.displayName ?? "This game"} closed early twice since its mods changed. ` +
+                    "Going back only switches mods on and off; nothing is deleted."
+                )
               }
-            })}
-          </Focusable>
-  );
+            >
+              Why?
+            </Button>
+          </Line>
+        );
+      case "undo":
+        return (
+          <Line key={kind} label="Crashes" text="Last working mods restored">
+            <Button disabled={busy} onClick={undoRestore}>
+              Undo restore
+            </Button>
+          </Line>
+        );
+      case "mods":
+        return (
+          <ModList
+            key={kind}
+            list={list}
+            loaded={Boolean(mods)}
+            updates={updates}
+            busy={busy}
+            locked={locked}
+            onToggle={toggle}
+            onOpen={openMod}
+            onStore={openStore}
+            onManager={openManager}
+          />
+        );
+      case "saves":
+        return saveLine ? (
+          <Line
+            key={kind}
+            label="Saves"
+            text={
+              <>
+                {saveLine.text}
+                {saveLine.failed && <span style={{ color: ROLE_COLOR.warning }}> · {saveLine.failed}</span>}
+              </>
+            }
+          >
+            <Button disabled={busy} onClick={restoreSaves}>
+              Restore saves...
+            </Button>
+          </Line>
+        ) : null;
+      case "upscaling":
+        return <UpscalingEntry key={kind} appId={appId} game={game} />;
+      case "loadorder":
+        return <LoadOrderEntry key={kind} appId={appId} game={game} locked={locked} />;
+      case "setup":
+        return (
+          <Line key={kind} label="Setup" text="Mods are not set up for this game yet">
+            <Button onClick={openSetup}>Set up...</Button>
+          </Line>
+        );
+    }
+  };
+  // 1.22.4 (W19): what needs attention first (the lock, a crash offer), then
+  // ENHANCEMENTS (Upscaling), then LIBRARY (the mods, saves, load order, set
+  // up). Upscaling and Load order may draw nothing, so each brings its own
+  // kicker when it is the only thing under it.
+  const lines = detailLines(card);
+  const attention = lines.filter((k) => k === "lock" || k === "override" || k === "offer" || k === "undo");
+  const library = lines.filter((k) => k === "mods" || k === "saves" || k === "setup");
+  const loadOrderLine = lines.includes("loadorder");
 
   // ---- The Overview card and the Mods tab (anygame.72) ----
   const summary = cardSummary({
@@ -578,14 +585,21 @@ function ModsCard({ appId, view }: { appId: number; view: "card" | "tab" }) {
   const counts = total > 0 ? (total !== summary.active ? `${summary.active} of ${total} active` : `${summary.active} active`) : activeLabel(0, 0);
   const line = { text: summary.status.text, role: toneRole(summary.status.tone) };
   if (view === "tab") {
-    // The same layout as the ROM page's tab (RomMods.tsx): the summary, then
-    // the details, in square gunmetal panes on the page's black.
+    // The same layout as the ROM page's tab (RomMods.tsx): the heading and
+    // status line, then the rows under their kickers, on the page itself.
     return (
       <ModsRoot className="forge-tabpane">
-        <Pane>
-          <Summary counts={total > 0 ? counts : "No mods yet"} updates={summary.updates} status={line} empty={total === 0} />
-          {detailsBody}
-        </Pane>
+        <ModsHeader counts={total > 0 ? counts : "No mods yet"} updates={summary.updates} status={line} />
+        {attention.map(renderLine)}
+        {lines.includes("upscaling") && <UpscalingEntry appId={appId} game={game} kicker={KICKER_ENHANCEMENTS} />}
+        {library.length > 0 ? (
+          <Section kicker={KICKER_LIBRARY}>
+            {library.map(renderLine)}
+            {loadOrderLine && <LoadOrderEntry appId={appId} game={game} locked={locked} />}
+          </Section>
+        ) : (
+          loadOrderLine && <LoadOrderEntry appId={appId} game={game} locked={locked} kicker={KICKER_LIBRARY} />
+        )}
       </ModsRoot>
     );
   }
@@ -686,7 +700,7 @@ function ModList({
                 alignItems: "center",
                 gap: "10px",
                 height: "40px",
-                padding: "0 12px",
+                padding: `0 12px 0 ${ROW_GUTTER_PX}px`,
                 textAlign: "left",
               }}
             >
@@ -769,7 +783,7 @@ function UpscalerModal({
 
 const NEXT_PROXY: Record<string, string> = { "dxgi.dll": "winmm.dll", "winmm.dll": "version.dll", "version.dll": "dxgi.dll" };
 
-function UpscalingEntry({ appId, game }: { appId: number; game?: SupportedGame }) {
+function UpscalingEntry({ appId, game, kicker }: { appId: number; game?: SupportedGame; kicker?: string }) {
   const [st, setSt] = useState<OptiScalerStatus | undefined>();
   const [busy, setBusy] = useState(false);
   const seq = useRef(0);
@@ -861,7 +875,7 @@ function UpscalingEntry({ appId, game }: { appId: number; game?: SupportedGame }
     showModal(
       <MoreModal
         title="OptiScaler"
-        body={`${line.text}. If the game ignores it, try another file name; Remove puts the game's own files back.`}
+        body={`${line.text}, installed as ${inst.proxy}. If the game ignores it, try another file name; Remove puts the game's own files back.`}
         actions={[
           { label: `Use ${nextName} instead`, run: otherName },
           { label: "Remove", run: remove },
@@ -870,7 +884,7 @@ function UpscalingEntry({ appId, game }: { appId: number; game?: SupportedGame }
     );
 
   const color = ROLE_COLOR[line.tone === "refused" || line.tone === "suspect" ? "attention" : line.tone === "installed" ? "success" : "hint"];
-  return (
+  const entry = (
     <Line label="Upscaling" text={line.text} color={color}>
       {line.tone === "refused" && st.refusal?.detail && (
         <Button onClick={() => showWhy("Upscaling (OptiScaler)", st.refusal?.detail ?? "")}>Why?</Button>
@@ -917,6 +931,7 @@ function UpscalingEntry({ appId, game }: { appId: number; game?: SupportedGame }
       )}
     </Line>
   );
+  return kicker ? <Section kicker={kicker}>{entry}</Section> : entry;
 }
 
 /** A small modal with a line of explanation and a few rarer actions. */
@@ -964,7 +979,7 @@ function steamName(appId: number, fallback: string): string {
   }
 }
 
-function LoadOrderEntry({ appId, game, locked }: { appId: number; game?: SupportedGame; locked: boolean }) {
+function LoadOrderEntry({ appId, game, locked, kicker }: { appId: number; game?: SupportedGame; locked: boolean; kicker?: string }) {
   const [st, setSt] = useState<ForgeLoadOrderState | undefined>();
   const [busy, setBusy] = useState(false);
   const supported = loadOrderSupported(appId, game?.nexusDomain);
@@ -1012,7 +1027,7 @@ function LoadOrderEntry({ appId, game, locked }: { appId: number; game?: Support
       <span style={{ color: ROLE_COLOR[toneRole(sum.tone)] }}>{sum.text}</span>
     </>
   );
-  return (
+  const entry = (
     <Line label="Load order" text={text}>
       <Button onClick={() => openForgeLoadOrder(scope)}>Load order...</Button>
       {!locked && (
@@ -1027,4 +1042,5 @@ function LoadOrderEntry({ appId, game, locked }: { appId: number; game?: Support
       )}
     </Line>
   );
+  return kicker ? <Section kicker={kicker}>{entry}</Section> : entry;
 }
