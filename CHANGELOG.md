@@ -3,6 +3,19 @@
 Forge's earlier builds are described commit by commit (`1.21.40-anygame.N`).
 From here on each GitHub release of M2ljay/Eternal-Forge has a section.
 
+## 1.22.6
+
+Quick Access in Core's look (Core 3.4.24):
+
+- The panel's buttons are rows straight on the starfield with a thin line
+  under each, as in Assemble, Awesome Mix and The Collector, instead of a stack
+  of grey boxes: Updates, Downloads, the installed mods, Plugin Settings, Sign
+  out, Report a problem and the rest. A selected row shows Core's grey plate
+  with the short crimson bar on its left.
+- **Open Mod Browser** is dark gunmetal until selected, then crimson with a
+  short white line.
+- Dropdowns and the Downloads progress fill keep their look.
+
 ## 1.22.5
 
 A fresh coat for the Mods tab on Steam game pages and The Collector's ROM pages

@@ -195,6 +195,9 @@ import {
   PRIMARY_BUTTON_CLASS,
   PRIMARY_BUTTON_CSS,
 } from "./theme";
+import { QAM_ROOT_CLASS, qamLookCss } from "./qamLook";
+
+const QAM_CSS = qamLookCss();
 
 interface GameContext {
   /** The game being managed; undefined outside a supported game's context. */
@@ -4677,7 +4680,8 @@ function Content() {
   useEffect(() => subscribeGameState(() => setTick((n) => n + 1)), []);
   const ctx = resolveGameContext();
   return (
-    <>
+    <div className={QAM_ROOT_CLASS}>
+      <style>{QAM_CSS}</style>
       <ScrollToTopOnMount />
       <IntegrityNotice />
       <PanelSection>
@@ -4713,7 +4717,7 @@ function Content() {
       </PanelSection>
       <AccountSection />
       <DevSection />
-    </>
+    </div>
   );
 }
 

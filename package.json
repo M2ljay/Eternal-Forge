@@ -1,6 +1,6 @@
 {
   "name": "eternal-forge",
-  "version": "1.22.5",
+  "version": "1.22.6",
   "pluginFolder": "eternal-forge",
   "description": "Browse, install and manage Nexus Mods for the game you are playing, from Gaming Mode on a controller. Unofficial Decky Loader plugin.",
   "type": "module",
@@ -26,7 +26,8 @@
     "test:forge": "tsc src/forgeRules.ts src/navRules.ts --outDir .test-build --module es2020 --target es2020 --skipLibCheck --declaration false && node --test tests/forge.test.mjs",
     "test:anchor": "tsc src/gamePageAnchor.ts --outDir .test-build --module es2020 --target es2020 --skipLibCheck --declaration false && node --test tests/gamePageAnchor.test.mjs",
     "test:modded": "tsc src/moddedCollection.ts --outDir .test-build --module es2020 --target es2020 --skipLibCheck --declaration false && node --test tests/moddedCollection.test.mjs",
-    "test:collector": "tsc src/collectorBridge.ts --outDir .test-build --module es2020 --target es2020 --skipLibCheck --declaration false && node --test tests/collectorBridge.test.mjs"
+    "test:collector": "tsc src/collectorBridge.ts --outDir .test-build --module es2020 --target es2020 --skipLibCheck --declaration false && node --test tests/collectorBridge.test.mjs",
+    "test:qam": "tsc src/qamLook.ts --outDir .test-build --module es2020 --target es2020 --skipLibCheck --declaration false && sed -i -E 's#from \"\\./(coreFocus|palette)\"#from \"./\\1.js\"#' .test-build/qamLook.js .test-build/coreFocus.js && node --test tests/qamLook.test.mjs"
   },
   "keywords": [
     "decky",

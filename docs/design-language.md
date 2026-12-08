@@ -1,9 +1,19 @@
 # Design language
 
 Rules for the plugin's own full-screen pages (Store, Mod detail,
-Collection detail, Downloads, My Mods, Updates). The QAM panel
-deliberately stays native Steam styling; only its status notes and
-progress fills take the palette below.
+Collection detail, Downloads, My Mods, Updates), and the Quick Access
+panel's look.
+
+The Quick Access panel (since 1.22.6, Core 3.4.24) draws Core's Option B
+rows, as Assemble, Awesome Mix and The Collector do (`src/qamLook.ts`, under
+the panel's root class `forge-qam`): a button alone in its row is a flat row
+on the starfield, text from the left, a white 8 % hairline under it, focused
+Core's row form (the `#4B545D` plate and the 3px crimson bar inside the left
+edge); a button beside others is transparent with the 28px short line when
+focused; the primary (*Open Mod Browser*) is gunmetal `#23282E` at rest and
+flat crimson with the white short line focused. Dropdowns, the Downloads
+progress fill and a running install's sweep keep their own look. Its status
+notes take the palette below.
 
 Written down because "looks about right" kept producing rows of buttons
 at four different widths. Every size here should be derivable from a
