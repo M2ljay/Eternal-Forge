@@ -9,7 +9,7 @@ A fresh coat for the Mods tab on Steam game pages and The Collector's ROM pages
 (Core 3.4.23 queue, AC3 and AC4):
 
 - The top of the tab: "Mods & Enhancements", the installed mods count for the
-  game ("3 mods installed · 2 on", "No mods installed") with its status, and
+  game, active of total ("2 of 3 on", "No mods installed"), with its status, and
   one clear primary action beside it: **Browse mods** (with **Open in Forge**,
   the game's My Mods page, on Steam games). A game that is not set up has
   **Set up...** there instead of a Set up row further down.
@@ -22,8 +22,16 @@ A fresh coat for the Mods tab on Steam game pages and The Collector's ROM pages
   row switches the mod, Open / Update stay beside it, and "All N mods · Open in
   Forge" ends a long list. On ROM pages the built-in patches and cheats are
   toggle rows too (they were On / Off buttons).
-- ENHANCEMENTS (Upscaling, HD Texture Packs, Cheats & Patches) and LIBRARY
-  (saves, load order, other files, Details) are rows with compact buttons.
+- ENHANCEMENTS (Upscaling, HD Texture Packs, Cheats & Patches) are rows with
+  compact buttons.
+- Steam games: the tab ends with one row, **Load order, backups & folders**,
+  in place of the Saves and Load order rows. It opens Forge's tools for the
+  game: Load order..., Sort load order and Load order profiles... (supported
+  games; no writers on a locked game), Restore saves... (with Ludusavi),
+  Restore points... and Backups & folders... (Forge's storage). Its hint
+  carries a load-order problem or the last save backup; load-order problems
+  also show in the status line at the top. ROM pages keep Other files and
+  Details under LIBRARY.
 - Buttons rest in Core's gunmetal (#23282E); the primary turns flat Core
   crimson with the short white line only while focused; other buttons take
   the grey plate and the short crimson line; wide rows the plate and the 3 px

@@ -470,7 +470,9 @@ Details, sources and the reasoning: [docs/forge.md](docs/forge.md).
   action (**Browse mods**, with **Open in Forge**; **Set up...** for a game
   that is not set up), then rows straight on the starfield with thin
   hairlines: each installed mod with Steam's toggle in Core's colours,
-  Enhancements and Library rows with compact buttons; no boxes.
+  Enhancements rows with compact buttons, and one last row, **Load order,
+  backups & folders**, for the load order, save restores, restore points and
+  Forge's storage; no boxes.
   Controller
   only; B from a page opened here returns to the game page. Any error leaves
   Steam's page untouched, and the patch switches itself off for the session

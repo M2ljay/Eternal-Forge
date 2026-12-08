@@ -556,3 +556,15 @@ export function ModToolsRows({ game, onChanged }: { game: SupportedGame; onChang
     </>
   );
 }
+
+/** Restore points for one game, from the game page's Mods tab (1.22.5:
+ * "Load order, backups & folders"). */
+export function openRestorePoints(game: SupportedGame, onChanged: () => void): void {
+  showModal(<RestorePointsModal game={game} onChanged={onChanged} />);
+}
+
+/** Backups and kept files the plugin stores, and the game's drive, from the
+ * game page's Mods tab (1.22.5). */
+export function openStorage(game?: SupportedGame): void {
+  showModal(<StorageModal game={game} />);
+}

@@ -785,8 +785,29 @@ export function topActions(o: { mode: SectionMode; managed: boolean }): { primar
  * how many of them are on when that is not all of them. */
 export function installedCountLine(total: number, on: number): string {
   if (!total) return "No mods installed";
-  const head = `${total} ${total === 1 ? "mod" : "mods"} installed`;
-  return on === total ? head : `${head} · ${on} on`;
+  return `${on} of ${total} on`;
+}
+
+/** The tab's last row (1.22.5, the approved spec): one row, *Load order,
+ * backups & folders*, opens Forge's tools for those; the Saves and Load order
+ * rows it replaces stay reachable inside it. */
+export const TOOLS_ROW_TITLE = "Load order, backups & folders";
+
+export type ToolAction = "loadorder" | "sort" | "profiles" | "saves" | "restorepoints" | "storage";
+
+/** What the tools sheet offers, in order: the load order page and its writers
+ * (writers never on a locked game, as on the old Load order row), restoring
+ * saves (with Ludusavi), the game's restore points and the plugin's backups and
+ * folders (a set-up game). Empty: the row is not drawn. */
+export function toolActions(o: { loadOrder: boolean; locked: boolean; savesFound: boolean; managed: boolean }): ToolAction[] {
+  const out: ToolAction[] = [];
+  if (o.loadOrder) {
+    out.push("loadorder");
+    if (!o.locked) out.push("sort", "profiles");
+  }
+  if (o.savesFound) out.push("saves");
+  if (o.managed) out.push("restorepoints", "storage");
+  return out;
 }
 
 /** A mod row's second part (1.22.5): its version and its state. */

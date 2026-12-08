@@ -78,8 +78,8 @@ order and controls (`ModsHeader`, `ToggleRow`, `Pill`, `Line`, `NavRow` in
 `src/ModsLook.tsx`):
 
 - **Top block** (`forge-top`): *Mods & Enhancements*, the updates chip, the
-  installed mods count (`installedCountLine`: *No mods installed*, *3 mods
-  installed · 2 on*) and the status, and on the right the actions, one primary
+  installed mods count, active of total (`installedCountLine`: *No mods
+  installed*, *2 of 3 on*), and the status, and on the right the actions, one primary
   first (`topActions`): **Browse mods** and **Open in Forge** (My Mods) on a
   game that is set up, **Set up...** on one that is not (its old Set up row is
   gone), **Open in Forge** alone on a locked game. On ROM pages the primary is
@@ -91,7 +91,15 @@ order and controls (`ModsHeader`, `ToggleRow`, `Pill`, `Line`, `NavRow` in
   Steam: the lock and crash lines, *INSTALLED* (each mod a `ToggleRow`: name,
   version and state from `modStateLine`, the Update chip, Steam's toggle; Open
   / Update beside it; *All N mods · Open in Forge* when more than six), then
-  *ENHANCEMENTS* (Upscaling) and *LIBRARY* (Saves, Load order). ROM: *INSTALLED*
+  *ENHANCEMENTS* (Upscaling) and *LIBRARY* with one row, **Load order, backups
+  & folders** (`TOOLS_ROW_TITLE`), in place of the Saves and Load order rows.
+  It opens a sheet of Forge's tools for the game (`toolActions`): Load
+  order..., Sort load order and Load order profiles... (load-order games; the
+  writers never on a locked game), Restore saves... (Ludusavi), Restore
+  points... and Backups & folders... (`openRestorePoints`, `openStorage` in
+  `ModTools.tsx`, the QAM's own modals). Its hint is a load-order problem or the
+  last save backup; the counts and profile are in the sheet, and problems also
+  reach the status line through `cardSummary`. ROM: *INSTALLED*
   (the mods and cheat files Forge installed, Update / Remove), *ENHANCEMENTS*
   (HD Texture Packs, Cheats & Patches, the built-in patch and cheat switches as
   `ToggleRow`s, a setting that is off with Turn on), *LIBRARY* (Other files,

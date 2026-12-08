@@ -33,7 +33,6 @@ import { ReactNode, useEffect, useRef, useState } from "react";
 
 import {
   ForgeGuardSummary,
-  ForgeLoadOrderState,
   InstalledMod,
   OptiScalerResult,
   OptiScalerStatus,
@@ -91,6 +90,9 @@ import {
   saveBackupLine,
   sectionMode,
   sortOutcome,
+  TOOLS_ROW_TITLE,
+  ToolAction,
+  toolActions,
   topActions,
   undoOutcome,
   warningSummary,
@@ -110,6 +112,7 @@ import { noteOptiScaler, subscribeOptiScaler } from "./optiscaler";
 import { openForgeLoadOrder, openProfiles } from "./ForgeLoadOrder";
 import { ForgeLoScope } from "./forgeLoScope";
 import { isGameRunning } from "./steam";
+import { openRestorePoints, openStorage } from "./ModTools";
 
 // Our own routes (registered in index.tsx).
 const BROWSE_ROUTE = "/nexus-mods";
@@ -533,26 +536,12 @@ function ModsCard({ appId, view }: { appId: number; view: "card" | "tab" }) {
         // top block); Browse mods and Open in Forge are the top's actions.
         return null;
       case "saves":
-        return saveLine ? (
-          <Line
-            key={kind}
-            label="Saves"
-            text={
-              <>
-                {saveLine.text}
-                {saveLine.failed && <span style={{ color: ROLE_COLOR.warning }}> · {saveLine.failed}</span>}
-              </>
-            }
-          >
-            <Button disabled={busy} onClick={restoreSaves}>
-              Restore saves...
-            </Button>
-          </Line>
-        ) : null;
+      case "loadorder":
+        // 1.22.5: both live in the last row, "Load order, backups & folders"
+        // (toolsSheet); their status is that row's hint.
+        return null;
       case "upscaling":
         return <UpscalingEntry key={kind} appId={appId} game={game} />;
-      case "loadorder":
-        return <LoadOrderEntry key={kind} appId={appId} game={game} locked={locked} />;
       case "setup":
         // 1.22.5: Set up... is the top block's primary action.
         return null;
@@ -566,8 +555,55 @@ function ModsCard({ appId, view }: { appId: number; view: "card" | "tab" }) {
   // only thing under it.
   const lines = detailLines(card);
   const attention = lines.filter((k) => k === "lock" || k === "override" || k === "offer" || k === "undo");
-  const library = lines.filter((k) => k === "saves");
-  const loadOrderLine = lines.includes("loadorder");
+  const loScope: ForgeLoScope = {
+    appId,
+    domain: game?.nexusDomain ?? "",
+    installDir: game?.installDirName ?? "",
+    name: game?.displayName ?? steamName(appId, "this game"),
+    game,
+  };
+  const loOn = lines.includes("loadorder") && Boolean(lo?.supported);
+  const tools = toolActions({ loadOrder: loOn, locked, savesFound: lines.includes("saves") && Boolean(saveLine), managed: Boolean(game) });
+  const sortLo = () =>
+    void run(async () => {
+      if (isGameRunning(appId)) {
+        toaster.toast({ title: "Close the game first", body: "Its load order can't change while it runs." });
+        return;
+      }
+      toaster.toast(sortOutcome(await forgeLoSort(appId, loScope.domain, loScope.installDir)));
+    });
+  const loSum = lo?.supported ? warningSummary(lo.counts) : undefined;
+  const loText = lo?.supported
+    ? `Load order: ${lo.counts?.active ?? 0} of ${lo.counts?.plugins ?? 0} on${lo.current_profile ? ` · ${lo.current_profile}` : ""} · ${loSum?.text ?? ""}`
+    : "";
+  const saveText = saveLine ? `${saveLine.text}${saveLine.failed ? ` · ${saveLine.failed}` : ""}` : "";
+  const toolLabel: Record<ToolAction, string> = {
+    loadorder: "Load order...",
+    sort: "Sort load order",
+    profiles: "Load order profiles...",
+    saves: "Restore saves...",
+    restorepoints: "Restore points...",
+    storage: "Backups & folders...",
+  };
+  const toolRun: Record<ToolAction, () => void> = {
+    loadorder: () => openForgeLoadOrder(loScope),
+    sort: sortLo,
+    profiles: () => openProfiles(loScope, lo, () => refresh(false)),
+    saves: restoreSaves,
+    restorepoints: () => game && openRestorePoints(game, () => refresh(false)),
+    storage: () => openStorage(game),
+  };
+  const toolsSheet = () =>
+    showModal(
+      <MoreModal
+        title={TOOLS_ROW_TITLE}
+        body={[loText, saveText].filter(Boolean).join(" · ") || "Restore points, backups and the folders Forge keeps for this game."}
+        actions={tools.map((t) => ({ label: toolLabel[t], run: toolRun[t] }))}
+      />
+    );
+  const toolsHint =
+    [loSum && loSum.tone !== "ok" ? `Load order: ${loSum.text}` : "", saveText].filter(Boolean).join(" · ") ||
+    (loOn ? "Load order, restore points, storage" : "Restore points and storage");
   const showInstalled = lines.includes("mods") && list.length > 0;
 
   // ---- The Overview card and the Mods tab (anygame.72) ----
@@ -612,13 +648,10 @@ function ModsCard({ appId, view }: { appId: number; view: "card" | "tab" }) {
           </Section>
         )}
         {lines.includes("upscaling") && <UpscalingEntry appId={appId} game={game} kicker={KICKER_ENHANCEMENTS} />}
-        {library.length > 0 ? (
+        {tools.length > 0 && (
           <Section kicker={KICKER_LIBRARY}>
-            {library.map(renderLine)}
-            {loadOrderLine && <LoadOrderEntry appId={appId} game={game} locked={locked} />}
+            <NavRow title={TOOLS_ROW_TITLE} hint={toolsHint} disabled={busy} onClick={toolsSheet} />
           </Section>
-        ) : (
-          loadOrderLine && <LoadOrderEntry appId={appId} game={game} locked={locked} kicker={KICKER_LIBRARY} />
         )}
       </ModsRoot>
     );
@@ -947,11 +980,12 @@ function MoreModal({
 }
 
 // ---- Load order (LOOT rules) and profiles -------------------------------------
-// Skyrim SE, Fallout 4, Starfield and Oblivion Remastered only. One line with
-// the counts, problems and the current profile; the plugin list and where the
-// rules come from are on the Load order page (opened from here; B comes back).
-// Sorting and profile switches are refused by the backend while the game
-// runs, and on a locked game the writers are not offered.
+// Skyrim SE, Fallout 4, Starfield and Oblivion Remastered only. Since 1.22.5
+// the counts, problems and the current profile are in the tab's last row
+// ("Load order, backups & folders"), which opens the Load order page, Sort and
+// Profiles; problems also reach the top status line. Sorting and profile
+// switches are refused by the backend while the game runs, and on a locked
+// game the writers are not offered (toolActions).
 
 function steamName(appId: number, fallback: string): string {
   try {
@@ -959,70 +993,4 @@ function steamName(appId: number, fallback: string): string {
   } catch {
     return fallback;
   }
-}
-
-function LoadOrderEntry({ appId, game, locked, kicker }: { appId: number; game?: SupportedGame; locked: boolean; kicker?: string }) {
-  const [st, setSt] = useState<ForgeLoadOrderState | undefined>();
-  const [busy, setBusy] = useState(false);
-  const supported = loadOrderSupported(appId, game?.nexusDomain);
-  const scope: ForgeLoScope = {
-    appId,
-    domain: game?.nexusDomain ?? "",
-    installDir: game?.installDirName ?? "",
-    name: game?.displayName ?? steamName(appId, "this game"),
-    game,
-  };
-  const refresh = () => {
-    if (!supported) return;
-    forgeLoStatus(appId, scope.domain, scope.installDir)
-      .then((r) => setSt(r))
-      .catch(() => undefined);
-  };
-  useEffect(() => {
-    refresh();
-    return subscribeGameState(() => refresh());
-  }, [appId]);
-  if (!supported || !st?.supported) return null;
-
-  const sum = warningSummary(st.counts);
-  const sort = async () => {
-    if (busy) return;
-    if (isGameRunning(appId)) {
-      toaster.toast({ title: "Close the game first", body: "Its load order can't change while it runs." });
-      return;
-    }
-    setBusy(true);
-    try {
-      toaster.toast(sortOutcome(await forgeLoSort(appId, scope.domain, scope.installDir)));
-    } catch (e) {
-      toaster.toast({ title: "Could not sort", body: String(e) });
-    } finally {
-      setBusy(false);
-      refresh();
-    }
-  };
-  const text = (
-    <>
-      {st.counts?.active ?? 0} of {st.counts?.plugins ?? 0} on
-      {st.current_profile ? ` · ${st.current_profile}` : ""}
-      {" · "}
-      <span style={{ color: ROLE_COLOR[toneRole(sum.tone)] }}>{sum.text}</span>
-    </>
-  );
-  const entry = (
-    <Line label="Load order" text={text}>
-      <Button onClick={() => openForgeLoadOrder(scope)}>Load order...</Button>
-      {!locked && (
-        <Button disabled={busy} onClick={() => void sort()}>
-          Sort
-        </Button>
-      )}
-      {!locked && (
-        <Button disabled={busy} onClick={() => openProfiles(scope, st, refresh)}>
-          Profiles...
-        </Button>
-      )}
-    </Line>
-  );
-  return kicker ? <Section kicker={kicker}>{entry}</Section> : entry;
 }

@@ -63,6 +63,8 @@ import {
   KICKER_ENHANCEMENTS,
   KICKER_LIBRARY,
   KICKER_INSTALLED,
+  TOOLS_ROW_TITLE,
+  toolActions,
   BROWSE_MODS,
   OPEN_IN_FORGE,
   SET_UP,
@@ -840,9 +842,10 @@ test("AC3/AC4 top block: the installed count and one primary action, Set up for 
   assert.equal(OPEN_IN_FORGE, "Open in Forge");
   assert.equal(SET_UP, "Set up...");
   assert.equal(installedCountLine(0, 0), "No mods installed");
-  assert.equal(installedCountLine(1, 1), "1 mod installed");
-  assert.equal(installedCountLine(3, 3), "3 mods installed");
-  assert.equal(installedCountLine(3, 2), "3 mods installed · 2 on");
+  // The approved spec: active of total ("2 of 3 on").
+  assert.equal(installedCountLine(1, 1), "1 of 1 on");
+  assert.equal(installedCountLine(3, 3), "3 of 3 on");
+  assert.equal(installedCountLine(3, 2), "2 of 3 on");
   // The one place the main tab names the plugin is the button that goes there.
   assert.ok(!mainTabSafe(OPEN_IN_FORGE));
   const steam = readCode("GameModsSection.tsx");
@@ -910,4 +913,29 @@ test("AC4: The Collector's generic ROM-page button rule leaves Forge's rows and 
   assert.match(btn, /style=\{\{ background: GUNMETAL_CONTROL,/);
   assert.match(read("palette.ts"), /export const GUNMETAL_CONTROL = "#23282E";/);
   assert.match(read("palette.ts"), /export const TOGGLE_OFF_KNOB = "#D6DCE4";/);
+});
+
+test("approved spec: one last row, Load order, backups & folders, holds what the Saves and Load order rows did", () => {
+  assert.equal(TOOLS_ROW_TITLE, "Load order, backups & folders");
+  assert.ok(mainTabSafe(TOOLS_ROW_TITLE));
+  const t = (o) => toolActions({ loadOrder: false, locked: false, savesFound: false, managed: false, ...o });
+  assert.deepEqual(t({}), [], "nothing to offer: no row");
+  assert.deepEqual(t({ managed: true }), ["restorepoints", "storage"]);
+  assert.deepEqual(t({ managed: true, loadOrder: true, savesFound: true }), ["loadorder", "sort", "profiles", "saves", "restorepoints", "storage"]);
+  assert.deepEqual(t({ managed: true, loadOrder: true, locked: true }), ["loadorder", "restorepoints", "storage"], "no writers on a locked game");
+  assert.deepEqual(t({ savesFound: true }), ["saves"], "a game not set up can still restore its saves");
+  const steam = readCode("GameModsSection.tsx");
+  const sat = steam.indexOf('<ModsRoot className="forge-tabpane">');
+  const stab = steam.slice(sat, steam.indexOf("</ModsRoot>", sat));
+  assert.match(stab, /<Section kicker=\{KICKER_LIBRARY\}>\s*<NavRow title=\{TOOLS_ROW_TITLE\} hint=\{toolsHint\} disabled=\{busy\} onClick=\{toolsSheet\} \/>/);
+  assert.ok(stab.lastIndexOf("TOOLS_ROW_TITLE") > stab.indexOf("kicker={KICKER_ENHANCEMENTS}"), "it is the last row");
+  assert.ok(!/LoadOrderEntry|label="Saves"|label="Load order"/.test(steam), "the separate rows are gone");
+  // Every action the old rows had is in the sheet.
+  for (const run of [/loadorder: \(\) => openForgeLoadOrder\(loScope\)/, /sort: sortLo/, /profiles: \(\) => openProfiles\(loScope, lo,/, /saves: restoreSaves/, /restorepoints: \(\) => game && openRestorePoints\(game,/, /storage: \(\) => openStorage\(game\)/]) {
+    assert.match(steam, run);
+  }
+  assert.match(steam, /if \(isGameRunning\(appId\)\) \{\s*toaster\.toast\(\{ title: "Close the game first"/, "Sort still refuses while the game runs");
+  const tools = readCode("ModTools.tsx");
+  assert.match(tools, /export function openRestorePoints\(game: SupportedGame, onChanged: \(\) => void\): void/);
+  assert.match(tools, /export function openStorage\(game\?: SupportedGame\): void/);
 });
