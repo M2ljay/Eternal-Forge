@@ -14,11 +14,16 @@
 // long explanations sit behind "Why?" in a small modal. The anti-cheat
 // override is only in the lock's "Why?" modal.
 //
+// 1.22.5 (Core 3.4.23 queue AC3): the tab opens with the installed mods count
+// and one primary action (Browse mods, with Open in Forge beside it; Set up...
+// for a game that is not set up), then Option B rows: each installed mod with
+// Steam's toggle in Core's colours, Upscaling under ENHANCEMENTS, saves and
+// load order under LIBRARY.
+//
 // Nothing here takes focus on its own: Play keeps the page's first focus.
 import {
   ButtonItem,
   ConfirmModal,
-  DialogButton,
   Focusable,
   ModalRoot,
   showModal,
@@ -56,19 +61,21 @@ import {
   AntiCheatVerdict,
   CardInput,
   DetailLine,
+  BROWSE_MODS,
   KICKER_ENHANCEMENTS,
+  KICKER_INSTALLED,
   KICKER_LIBRARY,
   MODS_TAB_ID,
+  OPEN_IN_FORGE,
+  SET_UP,
   MODS_TAB_TITLE,
   activeLabel,
   cardPress,
   cardSummary,
   toneRole,
-  FORGE_CRIMSON,
-  FORGE_STEEL,
   RestorePlan,
-  countLabel,
   detailLines,
+  installedCountLine,
   loadOrderSupported,
   lockBody,
   lockHeadline,
@@ -76,6 +83,7 @@ import {
   lockModalActions,
   lockSummary,
   modSet,
+  modStateLine,
   offerBody,
   optiscalerLine,
   overrideLabel,
@@ -83,6 +91,7 @@ import {
   saveBackupLine,
   sectionMode,
   sortOutcome,
+  topActions,
   undoOutcome,
   warningSummary,
 } from "./forgeRules";
@@ -95,7 +104,7 @@ import { notifyGameStateChanged, setBrowseGame, setDetailOrigin, setSelectedMod,
 import { pushFromGamePage } from "./Tabs";
 import { backupBeforeChange, openRestoreSaves, subscribeSaveBackups } from "./SaveBackup";
 import { STEEL_MUTED, WHITE } from "./palette";
-import { Btn, CARD_WRAP, CardFace, Chip, Line, ModsCardButton, ModsHeader, ModsRoot, ROLE_COLOR, ROW, ROW_GUTTER_PX, Section, TEXT } from "./ModsLook";
+import { Btn, CARD_WRAP, CardFace, Chip, Line, ModsCardButton, ModsHeader, ModsRoot, NavRow, ROLE_COLOR, Section, ToggleRow } from "./ModsLook";
 import { setUpGame } from "./ExperimentalSetup";
 import { noteOptiScaler, subscribeOptiScaler } from "./optiscaler";
 import { openForgeLoadOrder, openProfiles } from "./ForgeLoadOrder";
@@ -520,20 +529,9 @@ function ModsCard({ appId, view }: { appId: number; view: "card" | "tab" }) {
           </Line>
         );
       case "mods":
-        return (
-          <ModList
-            key={kind}
-            list={list}
-            loaded={Boolean(mods)}
-            updates={updates}
-            busy={busy}
-            locked={locked}
-            onToggle={toggle}
-            onOpen={openMod}
-            onStore={openStore}
-            onManager={openManager}
-          />
-        );
+        // 1.22.5: the mods are the INSTALLED rows (InstalledRows, below the
+        // top block); Browse mods and Open in Forge are the top's actions.
+        return null;
       case "saves":
         return saveLine ? (
           <Line
@@ -556,21 +554,21 @@ function ModsCard({ appId, view }: { appId: number; view: "card" | "tab" }) {
       case "loadorder":
         return <LoadOrderEntry key={kind} appId={appId} game={game} locked={locked} />;
       case "setup":
-        return (
-          <Line key={kind} label="Setup" text="Mods are not set up for this game yet">
-            <Button onClick={openSetup}>Set up...</Button>
-          </Line>
-        );
+        // 1.22.5: Set up... is the top block's primary action.
+        return null;
     }
   };
-  // 1.22.4 (W19): what needs attention first (the lock, a crash offer), then
-  // ENHANCEMENTS (Upscaling), then LIBRARY (the mods, saves, load order, set
-  // up). Upscaling and Load order may draw nothing, so each brings its own
-  // kicker when it is the only thing under it.
+  // 1.22.5 (Core 3.4.23 queue AC3, Option B): the top block (the installed
+  // count, Browse mods / Open in Forge, or Set up...), what needs attention
+  // (the lock, a crash offer), then INSTALLED (each mod with its pill),
+  // ENHANCEMENTS (Upscaling) and LIBRARY (saves, load order). Upscaling and
+  // Load order may draw nothing, so each brings its own kicker when it is the
+  // only thing under it.
   const lines = detailLines(card);
   const attention = lines.filter((k) => k === "lock" || k === "override" || k === "offer" || k === "undo");
-  const library = lines.filter((k) => k === "mods" || k === "saves" || k === "setup");
+  const library = lines.filter((k) => k === "saves");
   const loadOrderLine = lines.includes("loadorder");
+  const showInstalled = lines.includes("mods") && list.length > 0;
 
   // ---- The Overview card and the Mods tab (anygame.72) ----
   const summary = cardSummary({
@@ -582,15 +580,37 @@ function ModsCard({ appId, view }: { appId: number; view: "card" | "tab" }) {
     loadOrder: lo?.supported ? lo.counts : undefined,
   });
   const total = game ? list.length : 0;
-  const counts = total > 0 ? (total !== summary.active ? `${summary.active} of ${total} active` : `${summary.active} active`) : activeLabel(0, 0);
   const line = { text: summary.status.text, role: toneRole(summary.status.tone) };
   if (view === "tab") {
-    // The same layout as the ROM page's tab (RomMods.tsx): the heading and
-    // status line, then the rows under their kickers, on the page itself.
+    // The same layout as the ROM page's tab (RomMods.tsx): the top block, then
+    // the rows under their kickers, on the page itself.
+    const top = topActions({ mode, managed: Boolean(game) });
+    const action = (a: "browse" | "forge" | "setup", primary: boolean) =>
+      a === "browse" ? (
+        <Button key={a} primary={primary} disabled={busy} onClick={openStore}>
+          {BROWSE_MODS}
+        </Button>
+      ) : a === "forge" ? (
+        <Button key={a} primary={primary} onClick={openManager}>
+          {OPEN_IN_FORGE}
+        </Button>
+      ) : (
+        <Button key={a} primary={primary} disabled={busy} onClick={openSetup}>
+          {SET_UP}
+        </Button>
+      );
+    const actions = [...(top.primary ? [action(top.primary, true)] : []), ...top.others.map((a) => action(a, false))];
+    const countText =
+      mode === "setup" ? summary.status.text : !game ? installedCountLine(0, 0) : mods ? installedCountLine(total, enabledCount) : "Reading...";
     return (
       <ModsRoot className="forge-tabpane">
-        <ModsHeader counts={total > 0 ? counts : "No mods yet"} updates={summary.updates} status={line} />
+        <ModsHeader counts={countText} updates={summary.updates} status={line} actions={actions.length ? actions : undefined} />
         {attention.map(renderLine)}
+        {showInstalled && (
+          <Section kicker={KICKER_INSTALLED}>
+            <InstalledRows list={list} updates={updates} busy={busy} onToggle={toggle} onOpen={openMod} onManager={openManager} />
+          </Section>
+        )}
         {lines.includes("upscaling") && <UpscalingEntry appId={appId} game={game} kicker={KICKER_ENHANCEMENTS} />}
         {library.length > 0 ? (
           <Section kicker={KICKER_LIBRARY}>
@@ -648,90 +668,52 @@ function ModsModal({ title, children, closeModal }: { title: string; children: R
   );
 }
 
-/** The details' mods: the count with Add mods and My Mods, then up to
- * GAME_PAGE_ROWS rows (updates first, then the ones that are on), each a
- * switch plus Open / Update. The rest are on My Mods. */
-function ModList({
+/** The INSTALLED rows (1.22.5, Option B): up to GAME_PAGE_ROWS mods
+ * (updates first, then the ones that are on), each a row with its name, its
+ * version and state and Steam's toggle in Core's colours (A on the row
+ * switches it, through install.ts), plus Open / Update. The rest are on My
+ * Mods: a last row opens it. */
+function InstalledRows({
   list,
-  loaded,
   updates,
   busy,
-  locked,
   onToggle,
   onOpen,
-  onStore,
   onManager,
 }: {
   list: InstalledMod[];
-  loaded: boolean;
   updates: Set<string>;
   busy: boolean;
-  locked: boolean;
   onToggle: (m: InstalledMod) => void;
   onOpen: (m: InstalledMod) => void;
-  onStore: () => void;
   onManager: () => void;
 }) {
   const shown = rowsToShow(list, updates);
   return (
-    <Focusable flow-children="column" style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
-      <Line label="Mods" text={loaded ? countLabel(list) : "Reading..."}>
-        {!locked && (
-          <Button primary disabled={busy} onClick={onStore}>
-            Add mods
-          </Button>
-        )}
-        {list.length > 0 && (
-          <Button onClick={onManager}>{list.length > shown.length ? `All ${list.length}...` : "My Mods"}</Button>
-        )}
-      </Line>
+    <>
       {shown.map((m) => {
         const hasUpdate = updates.has(m.folder);
-        const canSwitch = m.togglable !== false;
         return (
-          <Focusable key={m.folder} flow-children="row" style={{ display: "flex", gap: "8px" }}>
-            <DialogButton
-              className={ROW}
-              disabled={busy || !canSwitch}
-              onClick={() => onToggle(m)}
-              style={{
-                flex: "1 1 auto",
-                display: "flex",
-                alignItems: "center",
-                gap: "10px",
-                height: "40px",
-                padding: `0 12px 0 ${ROW_GUTTER_PX}px`,
-                textAlign: "left",
-              }}
-            >
-              <span
-                style={{
-                  width: "10px",
-                  height: "10px",
-                  borderRadius: "50%",
-                  flexShrink: 0,
-                  background: m.enabled ? FORGE_CRIMSON : "transparent",
-                  border: `2px solid ${m.enabled ? FORGE_CRIMSON : FORGE_STEEL}`,
-                }}
-              />
-              <span className={TEXT} style={{ flex: "1 1 auto", color: WHITE }}>
-                {m.name ?? m.folder}
-              </span>
-              {m.version && <span style={{ color: STEEL_MUTED, flex: "0 0 auto" }}>{m.version}</span>}
-              {hasUpdate && <Chip text="Update" role="attention" />}
-              <span style={{ minWidth: "28px", textAlign: "right", flex: "0 0 auto" }}>
-                {m.togglable === false ? "always on" : m.enabled ? "On" : "Off"}
-              </span>
-            </DialogButton>
+          <ToggleRow
+            key={m.folder}
+            name={m.name ?? m.folder}
+            meta={modStateLine(m)}
+            on={m.enabled}
+            canSwitch={m.togglable !== false}
+            disabled={busy}
+            onToggle={() => onToggle(m)}
+            chip={hasUpdate ? <Chip text="Update" role="attention" /> : undefined}
+          >
             {m.mod_id ? (
               <Button disabled={busy} onClick={() => onOpen(m)}>
                 {hasUpdate ? "Update" : "Open"}
               </Button>
             ) : null}
-          </Focusable>
+          </ToggleRow>
         );
       })}
-    </Focusable>
+      {list.length > shown.length && <NavRow title={`All ${list.length} mods`} hint={OPEN_IN_FORGE} onClick={onManager} />}
+    </>
   );
 }
 

@@ -3,6 +3,34 @@
 Forge's earlier builds are described commit by commit (`1.21.40-anygame.N`).
 From here on each GitHub release of M2ljay/Eternal-Forge has a section.
 
+## 1.22.5
+
+A fresh coat for the Mods tab on Steam game pages and The Collector's ROM pages
+(Core 3.4.23 queue, AC3 and AC4):
+
+- The top of the tab: "Mods & Enhancements", the installed mods count for the
+  game ("3 mods installed · 2 on", "No mods installed") with its status, and
+  one clear primary action beside it: **Browse mods** (with **Open in Forge**,
+  the game's My Mods page, on Steam games). A game that is not set up has
+  **Set up...** there instead of a Set up row further down.
+- Rows straight on the starfield with a thin hairline between two (Option B),
+  no boxes and no grey slabs: on the ROM page the rows had drawn as raised grey
+  bars because The Collector paints every plain button on its page; Forge's
+  rows and buttons now keep their own look there.
+- Installed mods come first, under INSTALLED: each with its name, version and
+  state, and Steam's own toggle in Core's colours (crimson when on); A on the
+  row switches the mod, Open / Update stay beside it, and "All N mods · Open in
+  Forge" ends a long list. On ROM pages the built-in patches and cheats are
+  toggle rows too (they were On / Off buttons).
+- ENHANCEMENTS (Upscaling, HD Texture Packs, Cheats & Patches) and LIBRARY
+  (saves, load order, other files, Details) are rows with compact buttons.
+- Buttons rest in Core's gunmetal (#23282E); the primary turns flat Core
+  crimson with the short white line only while focused; other buttons take
+  the grey plate and the short crimson line; wide rows the plate and the 3 px
+  crimson bar. Nothing animates in.
+- The tab adds no band of its own under the tab row: Core keeps the content
+  below it.
+
 ## 1.22.4
 
 Game-view parity with Core 3.4.19 (Gemini's W19 spec, section 3 "Mods"):

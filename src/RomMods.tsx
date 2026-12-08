@@ -75,9 +75,9 @@ import {
   runRomRemove,
   targetsFor,
 } from "./collectorBridge";
-import { FORGE_STEEL, KICKER_ENHANCEMENTS, KICKER_LIBRARY, MODS_TAB_TITLE, mainTabSafe, toneRole } from "./forgeRules";
+import { BROWSE_MODS, FORGE_STEEL, KICKER_ENHANCEMENTS, KICKER_INSTALLED, KICKER_LIBRARY, MODS_TAB_TITLE, installedCountLine, mainTabSafe, toneRole } from "./forgeRules";
 import { fmtBytes } from "./gamebanana";
-import { Btn, CardFace, DetailItem, ItemLine, Line, ModsCardButton, ModsHeader, ModsRoot, NavRow, Note, ROLE_COLOR, Section, showDetailsSheet } from "./ModsLook";
+import { Btn, CardFace, DetailItem, ItemLine, Line, ModsCardButton, ModsHeader, ModsRoot, NavRow, Note, ROLE_COLOR, Section, ToggleRow, showDetailsSheet } from "./ModsLook";
 import { CRIMSON_TEXT, STEEL_MUTED } from "./palette";
 
 const win = (): any => globalThis as any;
@@ -1069,21 +1069,18 @@ function RomModsTab({ ctx }: { ctx: RomPageContext }) {
         const block = toggleBlock(list, e);
         const meta = [e.description, ...e.notes].filter((x) => x && mainTabSafe(x));
         if (block) meta.push("Read-only · see Details");
+        // 1.22.5 (AC4, Option B): one row per entry with Steam's toggle in
+        // Core's colours; A on the row switches it. A read-only entry keeps
+        // its pill (it shows the state) on a row that does not switch.
         rows.push(
-          <ItemLine
+          <ToggleRow
             key={`${t.target_id}/${e.entry_id}`}
             name={e.name}
             meta={meta.join(" · ") || undefined}
-          >
-            <Btn
-              primary={e.enabled}
-              disabled={busy || Boolean(block) || !b?.setBuiltin}
-              onClick={() => toggle(list, e)}
-              style={{ minWidth: "72px" }}
-            >
-              {e.enabled ? "On" : "Off"}
-            </Btn>
-          </ItemLine>
+            on={e.enabled}
+            disabled={busy || Boolean(block) || !b?.setBuiltin}
+            onToggle={() => toggle(list, e)}
+          />
         );
       }
       if (group === "cheats" || list.target_id === "patches") {
@@ -1320,16 +1317,26 @@ function RomModsTab({ ctx }: { ctx: RomPageContext }) {
     }),
   ];
   const installed = [...modRecords, ...cheatRecords];
-  // The same layout as the Steam page's tab (GameModsSection.tsx): the heading
-  // and status line, then the rows under their kickers, on the page itself.
+  // The same layout as the Steam page's tab (GameModsSection.tsx): the top
+  // block (the installed count and Browse mods), then the rows under their
+  // kickers, on the page itself (1.22.5, Core 3.4.23 queue AC4, Option B).
   return (
     <ModsRoot className="forge-tabpane">
       <ModsHeader
-        counts={noMods ? "No mods yet" : summary.counts}
+        counts={noMods ? installedCountLine(0, 0) : summary.counts}
         updates={summary.updates}
         aside={ctx.platformName}
         status={{ text: status.text, role: toneRole(status.tone) }}
+        actions={
+          showCommunity ? (
+            <Btn primary disabled={!canMods || busy} onClick={browseCommunity}>
+              {BROWSE_MODS}
+            </Btn>
+          ) : undefined
+        }
       />
+
+      {installed.length > 0 && <Section kicker={KICKER_INSTALLED}>{installed.map(recordRow)}</Section>}
 
       {(showTextures || showCheats) && (
         <Section kicker={KICKER_ENHANCEMENTS}>
@@ -1343,9 +1350,7 @@ function RomModsTab({ ctx }: { ctx: RomPageContext }) {
       )}
 
       <Section kicker={KICKER_LIBRARY}>
-        {showCommunity && <NavRow title="Browse Community Mods" disabled={!canMods || busy} onClick={browseCommunity} />}
         {!showTextures && modSettings}
-        {installed.map(recordRow)}
         {others.length > 0 && <NavRow title="Other files" hint="Manage…" meta={others.length} disabled={busy} onClick={manageOthers} />}
         <NavRow title="Details" hint={status.details ? "More about this game's status" : "Folders and settings"} onClick={openDetails} />
       </Section>

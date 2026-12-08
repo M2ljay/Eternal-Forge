@@ -488,6 +488,13 @@ export const MODS_LOOK = {
   labelColumnPx: 112,
   /** A button grid's narrowest column (four across a 1273 px pane). */
   gridMinPx: 200,
+  /** 1.22.5 (Option B): a row on the page, a mod with its toggle or a line with
+   * its compact buttons; a 40 px button sits in it with 4 px either side. */
+  rowHeightPx: 48,
+  /** The Option B hairline between rows: white at this alpha, no hue. */
+  hairlineAlpha: 0.08,
+  /** A row's title column (Upscaling, Saves, Load order). */
+  titleColumnPx: 140,
 } as const;
 /** The Overview / Activity card, Core's card style: Core's How long to beat
  * card (13px/600 uppercase label at 0.14em, a 30px/600 white number, 16px
@@ -749,6 +756,45 @@ export const MODS_TAB_TITLE = "Mods";
 export const MODS_TAB_HEADING = "Mods & Enhancements";
 export const KICKER_ENHANCEMENTS = "Enhancements";
 export const KICKER_LIBRARY = "Library";
+/** 1.22.5 (Core 3.4.23 queue AC3 / AC4): the installed mods' rows come first,
+ * under their own kicker, each with a pill toggle where it can be switched. */
+export const KICKER_INSTALLED = "Installed";
+
+/** The tab's top actions (1.22.5). One primary on each page: *Browse mods*;
+ * a game that is not set up has *Set up...* as its primary instead. *Open in
+ * Forge* (the game's My Mods page) is the one place the main tab names the
+ * plugin: it is where the button goes. */
+export const BROWSE_MODS = "Browse mods";
+export const OPEN_IN_FORGE = "Open in Forge";
+export const SET_UP = "Set up...";
+
+export type TopAction = "browse" | "forge" | "setup";
+
+/** The Steam tab's top actions, the primary first: a game that is set up
+ * browses its mods (and opens My Mods); a locked one keeps only My Mods (its
+ * mods can still be switched off there; nothing new goes on); a game that is
+ * not set up offers Set up. */
+export function topActions(o: { mode: SectionMode; managed: boolean }): { primary?: TopAction; others: TopAction[] } {
+  if (o.mode === "setup") return { primary: "setup", others: [] };
+  if (o.mode === "mods") return { primary: "browse", others: ["forge"] };
+  if (o.mode === "locked" && o.managed) return { others: ["forge"] };
+  return { others: [] };
+}
+
+/** The top line's count (1.22.5): how many mods the game has installed, and
+ * how many of them are on when that is not all of them. */
+export function installedCountLine(total: number, on: number): string {
+  if (!total) return "No mods installed";
+  const head = `${total} ${total === 1 ? "mod" : "mods"} installed`;
+  return on === total ? head : `${head} · ${on} on`;
+}
+
+/** A mod row's second part (1.22.5): its version and its state. */
+export function modStateLine(m: { version?: string; enabled: boolean; togglable?: boolean }): string {
+  const state = m.togglable === false ? "Always on" : m.enabled ? "On" : "Off";
+  const v = String(m.version ?? "").trim();
+  return v ? `${/^v/i.test(v) ? v : `v${v}`} · ${state}` : state;
+}
 
 /** Words the main Mods tab never shows (W19): the plugin's own name, the
  * emulator, the server, file extensions and paths. Technical text goes behind

@@ -26,14 +26,37 @@
 // button. Plumbing (folders, emulator names, file names, errors) is behind a
 // Details row (DetailsSheet). Pane stays for anything that still wants one.
 //
+// 1.22.5 (Core 3.4.23 queue AC3 / AC4, Option B): the top block (ModsHeader)
+// holds the installed mods count and the tab's one primary action (Browse
+// mods, or Set up...); below it every row sits straight on the starfield with
+// a thin hairline between two (ITEM), nothing boxed and no grey slab. A mod or
+// a built-in patch is a ToggleRow with Steam's toggle (Pill) in Core's colours.
+// Compact buttons rest in Core's Play gunmetal (#23282E); a primary turns flat
+// Core crimson with the short white line only while focused. Every button and
+// row carries an inline background, so The Collector's generic ROM-page button
+// rule (which painted 1.22.4's rows as raised slabs) leaves them alone.
+//
 // Core publishes no card or text tokens (window[Symbol.for("core.gameView")]
 // carries the play bar's layout only); the float radius is read from its CSS
 // variable, everything else is the measured default in forgeRules.ts.
-import { ButtonItem, DialogButton, Focusable, ModalRoot, showModal } from "@decky/ui";
+import { ButtonItem, DialogButton, Focusable, ModalRoot, gamepadDialogClasses, showModal } from "@decky/ui";
 import type { CSSProperties, ReactNode } from "react";
 
 import { CARD_FACE, MODS_LOOK, MODS_TAB_HEADING, MODS_TEXT, ToneRole, plainError, updatesChip } from "./forgeRules";
-import { CRIMSON, CRIMSON_TEXT, GREEN, GUNMETAL, GUNMETAL_RAISED, STEEL, STEEL_MUTED, WHITE } from "./palette";
+import {
+  CRIMSON,
+  CRIMSON_TEXT,
+  FOCUS_BAR,
+  GREEN,
+  GUNMETAL,
+  GUNMETAL_CONTROL,
+  GUNMETAL_RAISED,
+  STEEL,
+  STEEL_MUTED,
+  TOGGLE_OFF_KNOB,
+  WHITE,
+  alpha,
+} from "./palette";
 import { COMPACT_LINE_PX, currentFocusStyle, focusCss, primaryFocusCss } from "./coreFocus";
 
 export const MODS_ROOT = "forge-mods";
@@ -55,6 +78,15 @@ export const TITLE = "forge-title";
 export const KICKER = "forge-kicker";
 export const SECTION = "forge-section";
 export const NAVROW = "forge-navrow";
+/** 1.22.5 (Option B, Core 3.4.23 queue AC3 / AC4): the top block (count and
+ * the primary action), one row on the page (a hairline between two), a line's
+ * title, a mod row that switches, and its pill. */
+export const TOP = "forge-top";
+export const ITEM = "forge-item";
+export const LINE = "forge-line";
+export const LINE_TITLE = "forge-line-title";
+export const TOGGLEROW = "forge-togglerow";
+export const PILL = "forge-pill";
 
 /** Status as a colour: attention is crimson (as words, CRIMSON_TEXT), success
  * Core's success green, warnings and hints the hint grey, neutral steel. */
@@ -75,10 +107,17 @@ const FOCUS = (sel: string) => `${sel}.gpfocus, ${sel}.gpfocuswithin, ${sel}:hov
 const F = currentFocusStyle();
 const FOCUS_ROW = focusCss("row", F);
 const FOCUS_UNDER = focusCss("under", F, { lineWidthPx: COMPACT_LINE_PX });
-const FOCUS_PRIMARY = primaryFocusCss(CRIMSON, F, COMPACT_LINE_PX);
+/** 1.22.5: a primary button is flat Core crimson only while focused (Core's
+ * Play: #E0314A, the short white line), gunmetal like the rest at rest. */
+const FOCUS_PRIMARY = primaryFocusCss(F.bar, F, COMPACT_LINE_PX);
 /** A wide row's text starts clear of the focus bar: the bar's inset and width,
  * then a gap, so the bar sits in a gutter of its own. */
 export const ROW_GUTTER_PX = F.row.insetPx + F.row.barWidthPx + 12;
+/** The Option B hairline between two rows (white, no hue). */
+const HAIRLINE = alpha(WHITE, L.hairlineAlpha);
+/** Rows and buttons never animate into their colours (no flash on mount, none
+ * on focus): Steam's DialogButton transition is cleared. */
+const STILL = "transition: none !important; animation: none !important;";
 
 export const MODS_CSS = `
 .${MODS_ROOT} { display: flex; flex-direction: column; gap: ${L.gapPx}px; color: ${STEEL}; font-size: ${MODS_TEXT.value}px; line-height: 1.3; box-sizing: border-box; width: 100%; max-width: 100%; min-width: 0; overflow-x: clip; }
@@ -93,16 +132,16 @@ export const MODS_CSS = `
 .${LABEL} { font-size: ${MODS_TEXT.label}px; font-weight: 700; letter-spacing: ${L.labelTrackingPx}px; text-transform: uppercase; color: ${STEEL_MUTED}; line-height: 24px; }
 .${TEXT} { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; font-size: ${MODS_TEXT.value}px; }
 .${BTN}, .${ROW} {
-  background: ${GUNMETAL_RAISED} !important;
   color: ${STEEL} !important;
   border: none !important;
   border-radius: ${CONTROL} !important;
   box-shadow: none !important;
   outline: none !important;
   min-width: 0 !important;
-  font-size: ${MODS_TEXT.value}px !important;
+  ${STILL} font-size: ${MODS_TEXT.value}px !important;
 }
 .${BTN} {
+  background: ${GUNMETAL_CONTROL} !important;
   height: ${L.buttonHeightPx}px !important;
   padding: 0 ${L.buttonPadXPx}px !important;
   line-height: 1 !important;
@@ -112,17 +151,22 @@ export const MODS_CSS = `
   max-width: 100%;
   width: auto;
 }
+.${ROW} { background: transparent !important; }
 ${FOCUS(`.${BTN}`)} { ${FOCUS_UNDER}; }
 ${FOCUS(`.${ROW}`)} { ${FOCUS_ROW}; }
-.${BTN}.forge-primary { background: ${CRIMSON} !important; color: ${WHITE} !important; font-weight: 600; }
+.${BTN}.forge-primary { background: ${GUNMETAL_CONTROL} !important; color: ${WHITE} !important; font-weight: 600; }
 ${FOCUS(`.${BTN}.forge-primary`)} { ${FOCUS_PRIMARY}; }
-.${BTN}:disabled, .${BTN}.Disabled, .${ROW}:disabled { opacity: 0.45; }
+.${BTN}:disabled, .${BTN}.Disabled, .${ROW}:disabled, .${ROW}.Disabled { opacity: 0.45; }
 .${CHIP} {
   display: inline-flex; align-items: center; height: 24px; padding: 0 8px; border-radius: ${SMALL}; flex: 0 0 auto; white-space: nowrap;
   font-size: ${MODS_TEXT.label}px; font-weight: 700; letter-spacing: ${L.labelTrackingPx}px; text-transform: uppercase;
   background: ${GUNMETAL_RAISED};
 }
 .${CHIP}.forge-chip-attention { background: ${CRIMSON}; color: ${WHITE}; }
+`;
+
+/** The card's rules, unchanged by 1.22.5 (the tab's rows are below). */
+const CARD_CSS = `
 .${CARD_WRAP} { width: 100%; box-sizing: border-box; margin-bottom: 16px; }
 .${CARD} {
   position: relative;
@@ -179,29 +223,78 @@ ${FOCUS(`.romm-core-page .romm-ext-card > button.${CARD}.${CARD}.DialogButton`)}
 .${CARD} .forge-card-value { font-size: ${C.value}px; font-weight: 600; color: ${WHITE}; line-height: 1; flex: 0 0 auto; }
 .${CARD} .forge-card-status { white-space: normal; overflow-wrap: anywhere; line-height: 1.2; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: ${C.statusLines}; overflow: hidden; }
 .${CARD} .forge-card-prompt { display: flex; justify-content: flex-end; }
+`;
+
+/** The tab (1.22.5, Option B): the top block, then rows straight on the
+ * starfield, a thin hairline between two, every text starting in the gutter
+ * clear of the focus bar. Nothing is boxed at rest; a wide row's focus is the
+ * grey plate and the crimson bar, a compact button's the short line. */
+const TAB_CSS = `
 .${TITLE} { font-size: ${MODS_TEXT.heading}px; font-weight: 500; color: ${WHITE}; line-height: 1.3; }
-.${SECTION} { display: flex; flex-direction: column; gap: ${L.gapPx / 2}px; }
-.${KICKER} { font-size: ${MODS_TEXT.label}px; font-weight: 700; letter-spacing: ${L.labelTrackingPx}px; text-transform: uppercase; color: ${STEEL_MUTED}; line-height: 24px; margin-top: ${L.gapPx}px; }
-.${ROW}.${NAVROW} {
-  display: flex !important; align-items: center; gap: 10px;
-  width: 100% !important; height: ${L.buttonHeightPx}px !important;
+.${TOP} { display: flex; align-items: center; gap: 16px; min-width: 0; padding: 0 0 ${L.gapPx}px ${ROW_GUTTER_PX}px; }
+.${TOP} .forge-top-text { display: flex; flex-direction: column; gap: 2px; flex: 1 1 auto; min-width: 0; }
+.${TOP} .forge-top-count { color: ${WHITE}; flex: 0 0 auto; }
+.${TOP} .forge-top-actions { display: flex; gap: ${L.gapPx}px; flex: 0 0 auto; }
+.${SECTION} { display: flex; flex-direction: column; gap: 0; }
+.${KICKER} { font-size: ${MODS_TEXT.label}px; font-weight: 700; letter-spacing: ${L.labelTrackingPx}px; text-transform: uppercase; color: ${STEEL_MUTED}; line-height: 24px; margin-top: ${L.gapPx}px; padding-left: ${ROW_GUTTER_PX}px; }
+.${ITEM} + .${ITEM} { border-top: 1px solid ${HAIRLINE}; }
+.${LINE} { display: flex; align-items: center; gap: ${L.gapPx}px; min-height: ${L.rowHeightPx}px; padding: 4px 0 4px ${ROW_GUTTER_PX}px; }
+.${LINE} .${LINE_TITLE} { color: ${WHITE}; flex: 0 0 ${L.titleColumnPx}px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.forge-toggleitem { display: flex; align-items: center; gap: ${L.gapPx}px; }
+.forge-toggleitem > .${ACTIONS} { padding: 4px 0; }
+.${ROW}.${NAVROW}, .${ROW}.${TOGGLEROW} {
+  display: flex !important; align-items: center; gap: 12px;
+  width: 100% !important; height: ${L.rowHeightPx}px !important;
   padding: 0 ${L.buttonPadXPx}px 0 ${ROW_GUTTER_PX}px !important;
   background: transparent !important; text-align: left !important;
 }
-${FOCUS(`.${ROW}.${NAVROW}`)} { ${FOCUS_ROW}; }
-.${NAVROW} .forge-navrow-title { color: ${WHITE}; flex: 0 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.${NAVROW} .forge-navrow-hint { color: ${STEEL_MUTED}; flex: 1 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.${NAVROW} .forge-navrow-meta { color: ${STEEL_MUTED}; flex: 0 0 auto; }
+.${ROW}.${TOGGLEROW} { flex: 1 1 auto; }
+${FOCUS(`.${ROW}.${NAVROW}`)}, ${FOCUS(`.${ROW}.${TOGGLEROW}`)} { ${FOCUS_ROW}; }
+.${NAVROW} .forge-navrow-title, .${TOGGLEROW} .forge-row-name { color: ${WHITE}; flex: 0 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.${NAVROW} .forge-navrow-hint, .${TOGGLEROW} .forge-row-meta { color: ${STEEL_MUTED}; flex: 1 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.${NAVROW} .forge-navrow-meta, .${TOGGLEROW} .forge-row-state { color: ${STEEL_MUTED}; flex: 0 0 auto; }
+.forge-note { padding-left: ${ROW_GUTTER_PX}px; }
 .forge-empty-title { font-size: ${MODS_TEXT.heading}px; font-weight: 500; color: ${WHITE}; line-height: 1.3; }
 `;
+
+/** The pill (1.22.5): Steam's own toggle, by Steam's class names (its shape,
+ * size and knob geometry), coloured as Core colours every toggle (CORE_TOGGLE:
+ * on, a crimson track and a white knob; off, the raised gunmetal track and a
+ * platinum knob). Only colours are written, as Core's rule does, so Core's
+ * rule and this one agree; this one is there for a page Core has not reached.
+ * Without Steam's class names (never seen) the pill draws its own geometry. */
+const T = (gamepadDialogClasses ?? {}) as Partial<Record<"Toggle" | "ToggleRail" | "ToggleSwitch" | "On", string>>;
+const STEAM_PILL = Boolean(T.Toggle && T.ToggleRail && T.ToggleSwitch && T.On);
+
+function pillCss(): string {
+  const p = `.${MODS_ROOT} .${PILL}`;
+  const base = `${p} { flex: 0 0 auto; pointer-events: none; }`;
+  if (STEAM_PILL) {
+    return `${base}
+${p} .${T.ToggleRail} { background-color: ${GUNMETAL_RAISED} !important; background-image: none !important; box-shadow: none !important; }
+${p} .${T.ToggleSwitch} { background-color: ${TOGGLE_OFF_KNOB} !important; background-image: none !important; box-shadow: none !important; }
+${p}.${T.On} .${T.ToggleRail} { background-color: ${FOCUS_BAR} !important; border-color: ${FOCUS_BAR} !important; }
+${p}.${T.On} .${T.ToggleRail}::before, ${p}.${T.On} .${T.ToggleRail}::after { background-color: transparent !important; background-image: none !important; box-shadow: none !important; }
+${p}.${T.On} .${T.ToggleSwitch} { background-color: ${WHITE} !important; }
+${p}, ${p}.${T.Toggle} { background-color: transparent !important; box-shadow: none !important; outline: none !important; }`;
+  }
+  return `${base}
+${p} { position: relative; display: inline-block; width: 40px; height: 20px; }
+${p} .forge-pill-rail { position: absolute; inset: 0; border-radius: 10px; background-color: ${GUNMETAL_RAISED}; }
+${p} .forge-pill-knob { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background-color: ${TOGGLE_OFF_KNOB}; }
+${p}.forge-pill-on .forge-pill-rail { background-color: ${FOCUS_BAR}; }
+${p}.forge-pill-on .forge-pill-knob { left: 22px; background-color: ${WHITE}; }`;
+}
 
 /** The stylesheet, once per tab or card (React dedupes nothing here, but the
  * rules are identical, so a second copy changes nothing). */
 export function ModsStyle() {
-  return <style>{MODS_CSS}</style>;
+  return <style>{MODS_CSS + CARD_CSS + TAB_CSS + pillCss()}</style>;
 }
 
-/** The tab's root: a column of panes on the page's own black. */
+/** The tab's root: a column of rows on the page's own black (and Core's
+ * stars). It adds no band or offset of its own: Core keeps the tab's content
+ * below the tab row. */
 export function ModsRoot({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <Focusable className={`${MODS_ROOT}${className ? ` ${className}` : ""}`} flow-children="column">
@@ -230,15 +323,12 @@ export function TextLine({ children, color = STEEL }: { children: ReactNode; col
   );
 }
 
-/** A label, a one-line text, then its buttons. */
+/** One Option B row: its title in white, a one-line text, then its compact
+ * buttons on the right (1.22.5: Upscaling, Saves, Load order, the lock). */
 export function Line({ label, text, color, children }: { label?: string; text?: ReactNode; color?: string; children?: ReactNode }) {
   return (
-    <Focusable flow-children="row" style={{ display: "flex", alignItems: "center", gap: `${L.gapPx}px`, minHeight: `${L.buttonHeightPx}px` }}>
-      {label ? (
-        <span className={LABEL} style={{ flex: "0 0 auto", minWidth: `${L.labelColumnPx}px` }}>
-          {label}
-        </span>
-      ) : null}
+    <Focusable className={`${ITEM} ${LINE}`} flow-children="row">
+      {label ? <span className={LINE_TITLE}>{label}</span> : null}
       <span className={TEXT} style={{ color: color ?? STEEL, flex: "1 1 auto" }}>
         {text}
       </span>
@@ -279,7 +369,7 @@ export function StatusText({ text, prefix, color = STEEL, title = "Details" }: {
 /** A longer note, wrapped (never cut at the screen's edge). */
 export function Note({ children, color = STEEL_MUTED }: { children: ReactNode; color?: string }) {
   return (
-    <div style={{ color, whiteSpace: "normal", overflowWrap: "anywhere" }}>
+    <div className="forge-note" style={{ color, whiteSpace: "normal", overflowWrap: "anywhere" }}>
       {children}
     </div>
   );
@@ -302,10 +392,11 @@ export function showDetails(title: string, body: string): void {
   showModal(<DetailsModal title={title} body={body} />);
 }
 
-/** An item with a name and a hint line under it, then its buttons. */
+/** An item with a name and a hint line under it, then its buttons: one
+ * Option B row (1.22.5). */
 export function ItemLine({ name, meta, children }: { name: ReactNode; meta?: ReactNode; children?: ReactNode }) {
   return (
-    <Focusable flow-children="row" style={{ display: "flex", alignItems: "center", gap: `${L.gapPx}px`, minHeight: `${L.buttonHeightPx}px` }}>
+    <Focusable className={`${ITEM} ${LINE}`} flow-children="row">
       <div style={{ flex: "1 1 auto", minWidth: 0 }}>
         <TextLine color={WHITE}>{name}</TextLine>
         {meta ? <TextLine color={STEEL_MUTED}>{meta}</TextLine> : null}
@@ -347,7 +438,10 @@ export function Btn({
       className={`${BTN}${primary ? " forge-primary" : ""}`}
       disabled={disabled}
       onClick={onClick}
-      style={{ width: "auto", flex: fill ? "1 1 0" : "0 0 auto", ...style }}
+      // The inline background keeps The Collector's generic ROM-page button
+      // rule off it (it skips buttons that carry one); the stylesheet's
+      // !important rules still decide the colours.
+      style={{ background: GUNMETAL_CONTROL, width: "auto", flex: fill ? "1 1 0" : "0 0 auto", ...style }}
     >
       {children}
     </DialogButton>
@@ -395,40 +489,59 @@ export function Prompt({ button, label }: { button: string; label: string }) {
   );
 }
 
-/** The tab's first lines on both pages (1.22.4): "Mods & Enhancements" on the
- * page itself, the updates chip, an aside (the ROM's platform), then one line:
- * the counts and the status. The status is one plain sentence; a longer one
+/** The tab's top block on both pages (1.22.5, Core 3.4.23 queue AC3 / AC4):
+ * "Mods & Enhancements" with the updates chip and an aside (the ROM's
+ * platform), under it the installed mods count and the status, and on the
+ * right the tab's actions, the one primary first (Browse mods, or Set up... for
+ * a game that is not set up). The status is one plain sentence; a longer one
  * keeps its Details. */
-export function ModsHeader({ counts, updates, aside, status }: { counts: ReactNode; updates: number; aside?: ReactNode; status: { text: string; role: ToneRole } }) {
+export function ModsHeader({
+  counts,
+  updates,
+  aside,
+  status,
+  actions,
+}: {
+  counts: ReactNode;
+  updates: number;
+  aside?: ReactNode;
+  status: { text: string; role: ToneRole };
+  actions?: ReactNode;
+}) {
   const same = typeof counts === "string" && counts === status.text;
   return (
-    <>
-      <div style={{ display: "flex", alignItems: "center", gap: "12px", minWidth: 0 }}>
-        <span className={TITLE} style={{ flex: "0 1 auto" }}>
-          {MODS_TAB_HEADING}
-        </span>
-        <UpdatesChip n={updates} />
-        <span style={{ flex: "1 1 auto" }} />
-        {aside ? <span className={LABEL}>{aside}</span> : null}
+    <Focusable className={TOP} flow-children="row">
+      <div className="forge-top-text">
+        <div style={{ display: "flex", alignItems: "center", gap: "12px", minWidth: 0 }}>
+          <span className={TITLE} style={{ flex: "0 1 auto" }}>
+            {MODS_TAB_HEADING}
+          </span>
+          <UpdatesChip n={updates} />
+          <span style={{ flex: "1 1 auto" }} />
+          {aside ? <span className={LABEL}>{aside}</span> : null}
+        </div>
+        <Focusable flow-children="row" style={{ display: "flex", alignItems: "center", gap: `${L.gapPx}px`, minWidth: 0 }}>
+          <span className={`${TEXT} forge-top-count`}>{counts}</span>
+          {same || !status.text ? null : (
+            <>
+              <span style={{ color: STEEL_MUTED, flex: "0 0 auto" }}>·</span>
+              <span style={{ flex: "1 1 auto", minWidth: 0 }}>
+                <StatusText text={status.text} color={ROLE_COLOR[status.role]} />
+              </span>
+            </>
+          )}
+        </Focusable>
       </div>
-      <Focusable flow-children="row" style={{ display: "flex", alignItems: "center", gap: `${L.gapPx}px`, minWidth: 0 }}>
-        <span className={TEXT} style={{ color: STEEL, flex: "0 0 auto" }}>
-          {counts}
-        </span>
-        {same || !status.text ? null : (
-          <>
-            <span style={{ color: STEEL_MUTED, flex: "0 0 auto" }}>·</span>
-            <span style={{ flex: "1 1 auto", minWidth: 0 }}>
-              <StatusText text={status.text} color={ROLE_COLOR[status.role]} />
-            </span>
-          </>
-        )}
-      </Focusable>
-    </>
+      {actions ? (
+        <Focusable className="forge-top-actions" flow-children="row">
+          {actions}
+        </Focusable>
+      ) : null}
+    </Focusable>
   );
 }
 
-/** A grey-caps kicker and the rows under it (ENHANCEMENTS, LIBRARY). */
+/** A grey-caps kicker and the rows under it (INSTALLED, ENHANCEMENTS, LIBRARY). */
 export function Section({ kicker, children }: { kicker: string; children: ReactNode }) {
   return (
     <Focusable className={SECTION} flow-children="column">
@@ -443,11 +556,78 @@ export function Section({ kicker, children }: { kicker: string; children: ReactN
  * plate with the crimson bar in its own gutter. */
 export function NavRow({ title, hint, meta, onClick, disabled }: { title: ReactNode; hint?: ReactNode; meta?: ReactNode; onClick: () => void; disabled?: boolean }) {
   return (
-    <DialogButton className={`${ROW} ${NAVROW}`} disabled={disabled} onClick={onClick}>
-      <span className="forge-navrow-title">{title}</span>
-      <span className="forge-navrow-hint">{hint ? <>· {hint}</> : null}</span>
-      {meta !== undefined && meta !== null ? <span className="forge-navrow-meta">{meta}</span> : null}
-    </DialogButton>
+    <div className={ITEM}>
+      <DialogButton className={`${ROW} ${NAVROW}`} disabled={disabled} onClick={onClick} style={{ background: "transparent" }}>
+        <span className="forge-navrow-title">{title}</span>
+        <span className="forge-navrow-hint">{hint ? <>· {hint}</> : null}</span>
+        {meta !== undefined && meta !== null ? <span className="forge-navrow-meta">{meta}</span> : null}
+      </DialogButton>
+    </div>
+  );
+}
+
+/** Steam's toggle as a picture inside a row (1.22.5): Steam's own classes, so
+ * its pill shape, size and knob, in Core's colours. It takes no focus and no
+ * press: the row it sits in is the one focus stop, and A on the row switches. */
+export function Pill({ on }: { on: boolean }) {
+  if (STEAM_PILL) {
+    return (
+      <span className={`${PILL} ${T.Toggle}${on ? ` ${T.On}` : ""}`} aria-hidden="true">
+        <span className={T.ToggleRail} />
+        <span className={T.ToggleSwitch} />
+      </span>
+    );
+  }
+  return (
+    <span className={`${PILL}${on ? " forge-pill-on" : ""}`} aria-hidden="true">
+      <span className="forge-pill-rail" />
+      <span className="forge-pill-knob" />
+    </span>
+  );
+}
+
+/** One switchable thing as an Option B row (1.22.5): a mod on a Steam game, a
+ * built-in patch or cheat on a ROM. The wide row is one focus stop (A
+ * switches it; the plate and the bar on focus) holding the name, its version
+ * and state, an optional chip and the pill; a thing that cannot be switched
+ * shows its state instead of a pill. Compact buttons (Open, Update) sit to the
+ * right, each a focus stop of its own. */
+export function ToggleRow({
+  name,
+  meta,
+  on,
+  canSwitch = true,
+  disabled,
+  onToggle,
+  chip,
+  state,
+  children,
+}: {
+  name: ReactNode;
+  meta?: ReactNode;
+  on: boolean;
+  canSwitch?: boolean;
+  disabled?: boolean;
+  onToggle: () => void;
+  chip?: ReactNode;
+  state?: ReactNode;
+  children?: ReactNode;
+}) {
+  return (
+    <Focusable className={`${ITEM} forge-toggleitem`} flow-children="row">
+      <DialogButton
+        className={`${ROW} ${TOGGLEROW}`}
+        disabled={disabled || !canSwitch}
+        onClick={onToggle}
+        style={{ background: "transparent" }}
+      >
+        <span className="forge-row-name">{name}</span>
+        <span className="forge-row-meta">{meta}</span>
+        {chip}
+        {canSwitch ? <Pill on={on} /> : state ? <span className="forge-row-state">{state}</span> : null}
+      </DialogButton>
+      {children ? <Actions>{children}</Actions> : null}
+    </Focusable>
   );
 }
 

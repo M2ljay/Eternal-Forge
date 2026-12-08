@@ -71,6 +71,51 @@ On a ROM page (The Collector's own page) Forge registers its tab with
 board; The Collector's built-in orders are Overview 0, Achievements 20,
 Saves 30, Media 34, Details 37, BIOS 40 (anygame.75). The Overview card registers at `order: 20`, between The Collector's RetroAchievements (10) and Save sync (30) cards (anygame.76). ROM pages are unchanged by anygame.77, anygame.78 and anygame.79; anygame.80 gives them the same look as Steam pages (below).
 
+### A fresh coat: the top block and Option B rows (1.22.5, Core 3.4.23 queue AC3 / AC4)
+
+Both tabs keep 1.22.4's rule (nothing boxed, no plumbing) and change their
+order and controls (`ModsHeader`, `ToggleRow`, `Pill`, `Line`, `NavRow` in
+`src/ModsLook.tsx`):
+
+- **Top block** (`forge-top`): *Mods & Enhancements*, the updates chip, the
+  installed mods count (`installedCountLine`: *No mods installed*, *3 mods
+  installed · 2 on*) and the status, and on the right the actions, one primary
+  first (`topActions`): **Browse mods** and **Open in Forge** (My Mods) on a
+  game that is set up, **Set up...** on one that is not (its old Set up row is
+  gone), **Open in Forge** alone on a locked game. On ROM pages the primary is
+  **Browse mods** (GameBanana, Nexus Mods, your Downloads; it was the *Browse
+  Community Mods* row). *Open in Forge* is the one place the main tab names the
+  plugin (`mainTabSafe` still refuses it everywhere else).
+- **Rows** (`forge-item`): straight on the starfield, a 1 px hairline
+  (white at 8 %) between two, every text starting in the focus bar's gutter.
+  Steam: the lock and crash lines, *INSTALLED* (each mod a `ToggleRow`: name,
+  version and state from `modStateLine`, the Update chip, Steam's toggle; Open
+  / Update beside it; *All N mods · Open in Forge* when more than six), then
+  *ENHANCEMENTS* (Upscaling) and *LIBRARY* (Saves, Load order). ROM: *INSTALLED*
+  (the mods and cheat files Forge installed, Update / Remove), *ENHANCEMENTS*
+  (HD Texture Packs, Cheats & Patches, the built-in patch and cheat switches as
+  `ToggleRow`s, a setting that is off with Turn on), *LIBRARY* (Other files,
+  Details).
+- **Toggles** (`Pill`): Steam's own toggle drawn by Steam's class names
+  (`gamepadDialogClasses.Toggle / ToggleRail / ToggleSwitch / On`), so its pill
+  shape, size and knob, in Core's toggle colours (on: `#E0314A` track, white
+  knob; off: `#2A2F36` track, `#D6DCE4` knob). Core's own `toggles` rule
+  recolours it the same way; Forge writes colours only, never geometry. The pill
+  takes no focus: the row is the focus stop and A switches.
+- **Buttons**: all rest in Core's Play gunmetal `#23282E` (`GUNMETAL_CONTROL`);
+  the primary has white text and turns flat `#E0314A` with the short white line
+  only while focused; the others take `#4B545D` and the short 28 x 3 crimson
+  line. Wide rows: `#4B545D` and the 3 px crimson bar. `transition` and
+  `animation` are cleared, so nothing flashes on mount or on focus.
+- **The ROM page's grey slabs** (tour 3.4.22, 31): The Collector paints every
+  plain button on its page raised (`.romm-core-page button.DialogButton:not([class*="romm-"]):not([style*="background"])`).
+  Every Forge row and button now carries an inline background, which that rule
+  skips; Forge's stylesheet still decides the colours.
+- **Under the tab row**: the tab adds no sticky band, offset or negative margin;
+  Core keeps the tab content below the tab row (X8 / Y5 on Core's side).
+- New class names: `forge-top`, `forge-item`, `forge-line`, `forge-line-title`,
+  `forge-togglerow`, `forge-pill`; the 1.22.4 ones are unchanged.
+
 ### No boxes, no plumbing (1.22.4, Core 3.4.19, W19 game-view parity spec)
 
 Both tabs drop their panes (one on Steam, three stacked on ROM pages) and sit

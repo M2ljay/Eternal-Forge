@@ -62,6 +62,13 @@ import {
   MODS_TAB_HEADING,
   KICKER_ENHANCEMENTS,
   KICKER_LIBRARY,
+  KICKER_INSTALLED,
+  BROWSE_MODS,
+  OPEN_IN_FORGE,
+  SET_UP,
+  topActions,
+  installedCountLine,
+  modStateLine,
   mainTabSafe,
 } from "../.test-build/forgeRules.js";
 import { exitReturnsToGamePage } from "../.test-build/navRules.js";
@@ -260,10 +267,16 @@ test("mods are switched through install.ts, and the bypass is one press in the l
 });
 
 // The Mods tab's and card's stylesheet, shared by Steam and ROM pages.
+// 1.22.5: three blocks (the base, the card's, the tab's rows), one stylesheet.
 const modsCss = () => {
   const src = read("ModsLook.tsx");
-  const at = src.indexOf("export const MODS_CSS = `");
-  return src.slice(at, src.indexOf("`;", at));
+  return ["export const MODS_CSS = `", "const CARD_CSS = `", "const TAB_CSS = `"]
+    .map((start) => {
+      const at = src.indexOf(start);
+      assert.ok(at >= 0, start);
+      return src.slice(at, src.indexOf("`;", at));
+    })
+    .join("\n");
 };
 
 test("focus styles use the palette and never glow", () => {
@@ -508,9 +521,10 @@ test("W19 parity: the tab's heading and kickers, console rows on the ROM page, p
   assert.match(look, /\{MODS_TAB_HEADING\}/, "ModsHeader shows the one heading");
   const css = modsCss();
   assert.match(css, /\.\$\{KICKER\} \{ font-size: \$\{MODS_TEXT\.label\}px; font-weight: 700;[^\n]*text-transform: uppercase; color: \$\{STEEL_MUTED\};/);
-  // Wide rows: nothing at rest, the grey plate and the bar in a gutter on focus.
-  assert.match(css, /\.\$\{ROW\}\.\$\{NAVROW\} \{[\s\S]*padding: 0 \$\{L\.buttonPadXPx\}px 0 \$\{ROW_GUTTER_PX\}px !important;[\s\S]*background: transparent !important;/);
-  assert.match(css, /\$\{FOCUS\(`\.\$\{ROW\}\.\$\{NAVROW\}`\)\} \{ \$\{FOCUS_ROW\}; \}/);
+  // Wide rows (a link row and, 1.22.5, a mod's toggle row): nothing at rest,
+  // the grey plate and the bar in a gutter on focus.
+  assert.match(css, /\.\$\{ROW\}\.\$\{NAVROW\}, \.\$\{ROW\}\.\$\{TOGGLEROW\} \{[\s\S]*padding: 0 \$\{L\.buttonPadXPx\}px 0 \$\{ROW_GUTTER_PX\}px !important;[\s\S]*background: transparent !important;/);
+  assert.match(css, /\$\{FOCUS\(`\.\$\{ROW\}\.\$\{NAVROW\}`\)\}, \$\{FOCUS\(`\.\$\{ROW\}\.\$\{TOGGLEROW\}`\)\} \{ \$\{FOCUS_ROW\}; \}/);
   assert.match(look, /ROW_GUTTER_PX = F\.row\.insetPx \+ F\.row\.barWidthPx \+ 12;/);
   // Compact buttons: the 28 x 3 line, centred, inside the button.
   assert.match(look, /const FOCUS_UNDER = focusCss\("under", F, \{ lineWidthPx: COMPACT_LINE_PX \}\);/);
@@ -522,7 +536,9 @@ test("W19 parity: the tab's heading and kickers, console rows on the ROM page, p
   const tab = rom.slice(at, rom.indexOf("</ModsRoot>", at));
   assert.match(tab, /<NavRow title="HD Texture Packs" hint="Browse…"/);
   assert.match(tab, /<NavRow title="Cheats & Patches" hint="Browse…"/);
-  assert.match(tab, /<NavRow title="Browse Community Mods"/);
+  // 1.22.5 (AC4): Browse mods is the top block's one primary action.
+  assert.match(tab, /<Btn primary disabled=\{!canMods \|\| busy\} onClick=\{browseCommunity\}>\s*\{BROWSE_MODS\}/);
+  assert.ok(!/Browse Community Mods/.test(tab), "no second Browse row");
   assert.match(tab, /<NavRow title="Details"/);
   for (const bad of [/Forge/, /PCSX2/, /RomM\b/, /Open folder/, /\.pnach/, /No mods installed/, /can't be read/, /<StatusText/, /Not offered/]) {
     assert.ok(!bad.test(tab), `the ROM tab shows ${bad}`);
@@ -553,7 +569,12 @@ test("Core's corner rule: panes and the card on the float radius, buttons on the
   assert.match(rule(".${MODS_ROOT} .${PANE}, .${MODS_ROOT} .${PANE}.gpfocuswithin {"), /background: \$\{GUNMETAL\} !important; border-radius: \$\{FLOAT\} !important;/,
     "gunmetal even while something inside has focus (TV: Steam's light-blue focus-within band)");
   assert.match(css, /\.Panel\.gpfocuswithin:not\(\.\$\{PANE\}\):not\(\.\$\{BTN\}\):not\(\.\$\{ROW\}\) \{ background: transparent !important; \}/);
-  assert.match(rule(".${BTN}, .${ROW} {"), /background: \$\{GUNMETAL_RAISED\} !important;[\s\S]*border-radius: \$\{CONTROL\} !important;/);
+  assert.match(rule(".${BTN}, .${ROW} {"), /border-radius: \$\{CONTROL\} !important;/);
+  // 1.22.5: buttons rest in Core's Play gunmetal (#23282E), the primary too
+  // (crimson only while focused); rows are transparent (Option B).
+  assert.match(rule(".${BTN} {\n"), /background: \$\{GUNMETAL_CONTROL\} !important;/);
+  assert.match(css, /\.\$\{ROW\} \{ background: transparent !important; \}/);
+  assert.match(css, /\.\$\{BTN\}\.forge-primary \{ background: \$\{GUNMETAL_CONTROL\} !important; color: \$\{WHITE\} !important;/);
   assert.match(rule(".${CARD} {\n"), /border-radius: \$\{FLOAT\} !important;/);
   assert.match(read("ModsLook.tsx"), /const FLOAT = "var\(--core-radius-float, 8px\)";/);
   assert.match(read("ModsLook.tsx"), /const CONTROL = "var\(--core-r-control, 9px\)";/);
@@ -570,7 +591,7 @@ test("Core's corner rule: panes and the card on the float radius, buttons on the
   const look = read("ModsLook.tsx");
   assert.match(look, /const FOCUS_ROW = focusCss\("row", F\);/);
   assert.match(look, /const FOCUS_UNDER = focusCss\("under", F, \{ lineWidthPx: COMPACT_LINE_PX \}\);/);
-  assert.match(look, /const FOCUS_PRIMARY = primaryFocusCss\(CRIMSON, F, COMPACT_LINE_PX\);/);
+  assert.match(look, /const FOCUS_PRIMARY = primaryFocusCss\(F\.bar, F, COMPACT_LINE_PX\);/, "flat Core crimson (#E0314A) on focus");
   assert.match(look, /const F = currentFocusStyle\(\);/, "Core's published values when it publishes them");
   assert.ok(!/::after|::before/.test(css), "no pseudo-element edges (Core UI removes them on focus)");
   assert.ok(!/outline: \d/.test(css), "no outline ring");
@@ -806,4 +827,87 @@ test("the ROM card: status wraps to two lines, the X prompt on its own line, as 
   assert.match(slot, /justify-content: flex-start !important;/);
   assert.match(css, /\.forge-card-label \{ line-height: \$\{C\.slotLabelLinePx\}px; \}/);
   assert.match(css, /\.forge-card-prompt \{ margin-top: auto; \}/);
+});
+
+// ---- 1.22.5: the Mods tab's fresh coat (Core 3.4.23 queue AC3 / AC4) -----------
+
+test("AC3/AC4 top block: the installed count and one primary action, Set up for a game that is not set up", () => {
+  assert.deepEqual(topActions({ mode: "mods", managed: true }), { primary: "browse", others: ["forge"] });
+  assert.deepEqual(topActions({ mode: "setup", managed: false }), { primary: "setup", others: [] });
+  assert.deepEqual(topActions({ mode: "locked", managed: true }), { others: ["forge"] }, "nothing new goes on a locked game");
+  assert.deepEqual(topActions({ mode: "locked", managed: false }), { others: [] });
+  assert.equal(BROWSE_MODS, "Browse mods");
+  assert.equal(OPEN_IN_FORGE, "Open in Forge");
+  assert.equal(SET_UP, "Set up...");
+  assert.equal(installedCountLine(0, 0), "No mods installed");
+  assert.equal(installedCountLine(1, 1), "1 mod installed");
+  assert.equal(installedCountLine(3, 3), "3 mods installed");
+  assert.equal(installedCountLine(3, 2), "3 mods installed · 2 on");
+  // The one place the main tab names the plugin is the button that goes there.
+  assert.ok(!mainTabSafe(OPEN_IN_FORGE));
+  const steam = readCode("GameModsSection.tsx");
+  const sat = steam.indexOf('<ModsRoot className="forge-tabpane">');
+  const stab = steam.slice(sat, steam.indexOf("</ModsRoot>", sat));
+  assert.match(stab, /<ModsHeader counts=\{countText\}[^\n]*actions=/);
+  assert.match(steam, /const top = topActions\(\{ mode, managed: Boolean\(game\) \}\);/);
+  assert.match(steam, /\{BROWSE_MODS\}/);
+  assert.match(steam, /\{OPEN_IN_FORGE\}/);
+  assert.match(steam, /\{SET_UP\}/);
+  assert.ok(!/label="Setup"/.test(steam), "no Set up row below: it is the top's primary");
+  // Each page has exactly one primary in its top block.
+  assert.match(steam, /\.\.\.\(top\.primary \? \[action\(top\.primary, true\)\] : \[\]\), \.\.\.top\.others\.map\(\(a\) => action\(a, false\)\)/);
+  const look = read("ModsLook.tsx");
+  assert.match(look, /<Focusable className="forge-top-actions" flow-children="row">/, "the actions are a D-pad row");
+});
+
+test("AC3/AC4 Option B rows: installed mods first with Steam's toggle, hairlines, nothing boxed", () => {
+  assert.equal(KICKER_INSTALLED, "Installed");
+  assert.equal(modStateLine({ version: "1.2", enabled: true }), "v1.2 · On");
+  assert.equal(modStateLine({ version: "v0.9", enabled: false }), "v0.9 · Off");
+  assert.equal(modStateLine({ enabled: true, togglable: false }), "Always on");
+  const steam = readCode("GameModsSection.tsx");
+  const sat = steam.indexOf('<ModsRoot className="forge-tabpane">');
+  const stab = steam.slice(sat, steam.indexOf("</ModsRoot>", sat));
+  const order = ["<ModsHeader", "kicker={KICKER_INSTALLED}", "kicker={KICKER_ENHANCEMENTS}", "kicker={KICKER_LIBRARY}"].map((k) => stab.indexOf(k));
+  assert.ok(order.every((i, n) => i >= 0 && (n === 0 || i > order[n - 1])), `order ${order}`);
+  const rows = steam.slice(steam.indexOf("function InstalledRows("), steam.indexOf("// ---- Upscaling"));
+  assert.match(rows, /<ToggleRow[\s\S]*on=\{m\.enabled\}[\s\S]*canSwitch=\{m\.togglable !== false\}[\s\S]*onToggle=\{\(\) => onToggle\(m\)\}/);
+  assert.match(rows, /\{hasUpdate \? "Update" : "Open"\}/, "Open / Update kept");
+  assert.match(rows, /title=\{`All \$\{list\.length\} mods`\} hint=\{OPEN_IN_FORGE\} onClick=\{onManager\}/, "the rest are one press away");
+  assert.ok(!/DialogButton/.test(steam), "every Steam-tab control is ModsLook's");
+  const rom = readCode("RomMods.tsx");
+  assert.match(rom, /<ToggleRow\s[\s\S]*on=\{e\.enabled\}[\s\S]*onToggle=\{\(\) => toggle\(list, e\)\}/, "built-in patches and cheats are toggle rows");
+  assert.match(rom, /kicker=\{KICKER_INSTALLED\}/);
+  const look = read("ModsLook.tsx");
+  // The pill is Steam's toggle (its classes), coloured as Core colours it, and takes no focus.
+  assert.match(look, /className=\{`\$\{PILL\} \$\{T\.Toggle\}\$\{on \? ` \$\{T\.On\}` : ""\}`\} aria-hidden="true"/);
+  assert.match(look, /<span className=\{T\.ToggleRail\} \/>\s*<span className=\{T\.ToggleSwitch\} \/>/);
+  const pill = look.slice(look.indexOf("function pillCss("), look.indexOf("/** The stylesheet"));
+  assert.match(pill, /pointer-events: none/);
+  assert.match(pill, /\.\$\{T\.On\} \.\$\{T\.ToggleRail\} \{ background-color: \$\{FOCUS_BAR\} !important;/, "on: Core's crimson track");
+  assert.match(pill, /\.\$\{T\.ToggleRail\} \{ background-color: \$\{GUNMETAL_RAISED\} !important;/, "off: the raised gunmetal track");
+  assert.match(pill, /\.\$\{T\.ToggleSwitch\} \{ background-color: \$\{TOGGLE_OFF_KNOB\} !important;/);
+  assert.ok(!/border-radius|width:|height:/.test(pill.slice(0, pill.indexOf("return `${base}\n${p} { position"))), "Steam's geometry is never rewritten");
+  const css = modsCss();
+  assert.match(css, /\.\$\{ITEM\} \+ \.\$\{ITEM\} \{ border-top: 1px solid \$\{HAIRLINE\}; \}/, "a thin hairline between two rows");
+  assert.match(look, /const HAIRLINE = alpha\(WHITE, L\.hairlineAlpha\);/);
+  assert.equal(MODS_LOOK.hairlineAlpha, 0.08);
+  assert.ok(!/position: sticky|position: fixed/.test(css), "no band of our own under the tab row (Core keeps the content below it)");
+  assert.ok(!/margin-top: -|top: -/.test(css), "nothing pulled up under the tab row");
+  assert.match(look, /const STILL = "transition: none !important; animation: none !important;";/);
+  assert.match(css, /\$\{STILL\} font-size/, "no flash on mount or focus");
+});
+
+test("AC4: The Collector's generic ROM-page button rule leaves Forge's rows and buttons alone", () => {
+  // 3.4.22 tour 31: Forge's rows drew as raised grey slabs on the ROM page:
+  // The Collector paints every plain Decky button without an inline background.
+  const look = read("ModsLook.tsx");
+  const navrow = look.slice(look.indexOf("export function NavRow("), look.indexOf("export function Pill("));
+  assert.match(navrow, /style=\{\{ background: "transparent" \}\}/);
+  const toggle = look.slice(look.indexOf("export function ToggleRow("), look.indexOf("export interface DetailItem"));
+  assert.match(toggle, /style=\{\{ background: "transparent" \}\}/);
+  const btn = look.slice(look.indexOf("export function Btn("), look.indexOf("export function Chip("));
+  assert.match(btn, /style=\{\{ background: GUNMETAL_CONTROL,/);
+  assert.match(read("palette.ts"), /export const GUNMETAL_CONTROL = "#23282E";/);
+  assert.match(read("palette.ts"), /export const TOGGLE_OFF_KNOB = "#D6DCE4";/);
 });

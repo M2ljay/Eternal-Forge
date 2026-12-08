@@ -158,15 +158,17 @@ snapshots of a Steam game page at the TV's 1348 px viewport.
 | Part | Rule |
 |---|---|
 | Page | the page's own AMOLED black (and Core's stars); since 1.22.4 (Core 3.4.19, W19 parity spec) the **tab has no panes**: everything sits on the starfield |
-| Heading | one Title Case heading on both pages, *Mods & Enhancements* (`MODS_TAB_HEADING`, class `forge-title`), 18px/500 white; no accent bar. Under it one line: the counts and the status |
+| Heading | one Title Case heading on both pages, *Mods & Enhancements* (`MODS_TAB_HEADING`, class `forge-title`), 18px/500 white; no accent bar. Under it one line: the installed count and the status. Since 1.22.5 it is the top block (`forge-top`), with the tab's actions on the right, the one primary first (*Browse mods*, or *Set up...*) |
 | Kicker | `forge-kicker`: 12px/700 grey caps over each group, *ENHANCEMENTS* and *LIBRARY* (`forge-section` holds a kicker and its rows) |
 | Wide row | `forge-row forge-navrow`: nothing at rest, 40 px tall, the title white and a grey hint after it (*HD Texture Packs · Browse…*); focus is the grey plate `#4B545D` and the crimson `#E0314A` bar, the text starting clear of the bar in its own gutter (`ROW_GUTTER_PX`). The mod switch rows use the same gutter |
 | Pane | `forge-pane` (gunmetal, Core's float radius) is kept for anything that still wants a box; neither tab uses it since 1.22.4 |
 | Label | 12px/700 uppercase, 0.5px tracking, hint `#9AA4AE` (Steam's tab titles and LAST PLAYED) |
 | Text | 16px steel `#C9D1D9`, one line with an ellipsis; secondary lines hint |
-| Button | raised `#2A2F36`, Core's control radius, 40 px tall, 16px steel text, one line; the primary action crimson with white text. Equal buttons sit in a grid that fits the pane |
-| Button focus | Core's `under` form: the grey fill, white text, and since 1.22.4 a short 28 x 3 px crimson line, centred, 4 px up inside the button (`COMPACT_LINE_PX`); the primary keeps its crimson and takes a white line, like Core's Play. A row (a mod's switch, a wide row) takes the `row` form |
+| Button | since 1.22.5 Core's Play gunmetal `#23282E` at rest (`GUNMETAL_CONTROL`), Core's control radius, 40 px tall, 16px steel text, one line; the primary the same gunmetal with white 600 text (crimson only on focus). Equal buttons sit in a grid that fits the pane |
+| Button focus | Core's `under` form: the grey fill, white text, and since 1.22.4 a short 28 x 3 px crimson line, centred, 4 px up inside the button (`COMPACT_LINE_PX`); the primary turns flat Core crimson `#E0314A` with a white line, like Core's Play (1.22.5). A row (a mod's switch, a wide row) takes the `row` form |
 | Chip | Core's small radius, 12px/700 uppercase; *N updates* is crimson with white text |
+| Row (1.22.5) | `forge-item`: straight on the starfield, a 1 px hairline (white at 8 %) between two, 48 px tall, text in the bar's gutter. A switchable mod or patch is a `ToggleRow` (one focus stop: name, version · state, Steam's toggle on the right; A switches) |
+| Toggle (1.22.5) | `Pill`: Steam's own toggle classes, so Steam's pill shape and knob; Core's colours (on `#E0314A` track, white knob; off `#2A2F36`, knob `#D6DCE4`); colours only, no focus of its own |
 | Card | Core's card style (Core's How long to beat card): gunmetal, `var(--core-radius-float, 10px)` (the only rounded thing: it floats), 22 x 24 px padding, at most 440 px wide among Steam's sections; 13px/600 uppercase hint label at 0.14em, a 30px/600 white count, a 16px status line that wraps to two lines, and the **X Mods** prompt on its own line, right-aligned. In The Collector's card slot it fills the slot (covering its 4 px padding), its lines from the top: 24 px top padding (the label's 22 px line starts 20 px below the slot, as The Collector's card titles), 22 px sides, 14 px bottom, the prompt at the foot; the slot is at least 164 px tall and the row decides its height, never its text |
 | Card focus | Core's `row` form: the grey fill and a 3 px crimson bar on the left; never a ring or a lift |
 | Empty tab | with nothing installed, the line under the heading reads *No mods yet* and the status (*Not set up yet*) |

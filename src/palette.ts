@@ -39,8 +39,14 @@ export const CRIMSON_TEXT = "#EA5A68";
 // ---- Focus (Core 3.4.10's one focus standard, coreFocus.ts) ----------------
 /** The focused thing's fill: the power menu's focused row as the TV shows it. */
 export const FOCUS_FILL = "#4B545D";
-/** The focus bar and line: Core's crimson. */
+/** The focus bar and line: Core's crimson. Also a focused primary button's
+ * flat fill and the track of a toggle that is on (Core's CORE_TOGGLE). */
 export const FOCUS_BAR = "#E0314A";
+/** A button at rest on the game page: Core's Play slot (3.4.19, W19), the
+ * gunmetal every compact button on the Mods tab sits in until focused. */
+export const GUNMETAL_CONTROL = "#23282E";
+/** A toggle's knob while it is off (Core's CORE_TOGGLE offKnob, platinum). */
+export const TOGGLE_OFF_KNOB = "#D6DCE4";
 
 // ---- Status -----------------------------------------------------------------
 /** Installed / enabled / up to date / connected. 5.8:1 on gunmetal. */

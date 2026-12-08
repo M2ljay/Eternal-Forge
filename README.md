@@ -466,6 +466,11 @@ Details, sources and the reasoning: [docs/forge.md](docs/forge.md).
   Since anygame.80 the tab and card look the same on Steam games and ROMs:
   square gunmetal panes and raised buttons, Core's text sizes and palette,
   focus a lift and a crimson bar, the card in Core's card style.
+  Since 1.22.5 the tab opens with the installed mods count and one primary
+  action (**Browse mods**, with **Open in Forge**; **Set up...** for a game
+  that is not set up), then rows straight on the starfield with thin
+  hairlines: each installed mod with Steam's toggle in Core's colours,
+  Enhancements and Library rows with compact buttons; no boxes.
   Controller
   only; B from a page opened here returns to the game page. Any error leaves
   Steam's page untouched, and the patch switches itself off for the session
