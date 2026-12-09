@@ -163,28 +163,40 @@ export function offerBody(plan: RestorePlan, names: Record<string, string> = {})
 }
 
 // ---- Tile dots ---------------------------------------------------------------
-// One stylesheet in Steam's main window. Pure CSS on purpose: a selector
-// that matches nothing does nothing, so a Steam update that renames its
-// markup removes the dots and never breaks a tile. The capsule <img> carries
-// the app id in its URL (library_600x900 for portraits, <appid>p.<ext> for
-// custom art); :has() puts the dot on the image's wrapper.
+// One stylesheet in Steam's main window, keyed off a mark Forge writes itself
+// (tileDots.ts): the art wrapper of a capsule whose <img> shows an app with a
+// waiting update carries data-forge-update. A selector that matches nothing
+// does nothing, so a Steam update that renames its markup removes the dots
+// and never breaks a tile. 1.22.7 (Core 3.4.25 AF1): the dot used to be found
+// by a relational selector over every div in the Library, re-run by Steam on
+// each DOM change; the mark is written once per tile instead.
+//
+// The capsule <img> carries the app id in its URL (library_600x900 for
+// portraits, library_capsule, <appid>p.<ext> for custom art).
 
 export const DOT_STYLE_ID = "forge-update-dots";
+export const DOT_ATTR = "data-forge-update";
 
+const CAPSULE_SRC = [/\/(\d+)\/library_600x900/, /\/(\d+)\/library_capsule/, /\/(\d+)p\.[a-z]+(?:[?#]|$)/i];
+
+/** The app id a capsule image shows, from its URL; undefined for any other image. */
+export function capsuleAppId(src: string | null | undefined): number | undefined {
+  if (!src) return undefined;
+  for (const re of CAPSULE_SRC) {
+    const m = re.exec(src);
+    if (m) {
+      const id = Number(m[1]);
+      if (Number.isInteger(id) && id > 0) return id;
+    }
+  }
+  return undefined;
+}
+
+/** The dots' stylesheet: empty when no game has an update waiting. */
 export function dotCss(appIds: number[]): string {
-  const ids = [...new Set(appIds.filter((a) => Number.isInteger(a) && a > 0))].sort(
-    (a, b) => a - b
-  );
-  if (ids.length === 0) return "";
-  const imgs = ids
-    .flatMap((id) => [
-      `img[src*="/${id}/library_600x900"]`,
-      `img[src*="/${id}/library_capsule"]`,
-      `img[src*="/${id}p."]`,
-    ])
-    .join(",");
+  if (!appIds.some((a) => Number.isInteger(a) && a > 0)) return "";
   return (
-    `:is(div):has(> :is(${imgs}))::after{` +
+    `div[${DOT_ATTR}]::after{` +
     'content:"";position:absolute;top:8px;right:8px;width:12px;height:12px;' +
     `border-radius:50%;background:${FORGE_CRIMSON};border:2px solid ${FORGE_BLACK};` +
     "z-index:5;pointer-events:none;box-sizing:border-box;}"

@@ -19,6 +19,10 @@ capture 93):
 - The Mods card's slot on The Collector's ROM pages is found without the
   `:has()` selector, which Core keeps out of every stylesheet because it made
   Steam's Library stutter.
+- The small red dot on a Library cover whose game has a mod update waiting is
+  now set once on each cover as it appears, instead of by a style rule Steam
+  re-checked across the whole Library on every change, which could make
+  scrolling stutter while an update was waiting. It looks the same.
 
 ## 1.22.6
 

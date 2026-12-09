@@ -33,6 +33,7 @@ import {
   backupRowLabel,
   countLabel,
   dotCss,
+  capsuleAppId,
   lockBody,
   lockHeadline,
   modSet,
@@ -191,9 +192,12 @@ test("the restore offer promises only switching, and names what changes", () => 
 
 test("tile dots: one rule, crimson on black, only for games with updates", () => {
   assert.equal(dotCss([]), "");
+  assert.equal(dotCss([-1, 0]), "");
   const css = dotCss([1245620, 1245620, -1, 0, 489830]);
-  assert.equal((css.match(/library_600x900/g) || []).length, 2);
-  assert.ok(css.includes('/1245620/library_600x900'));
+  // 1.22.7 (Core 3.4.25 AF1): keyed off Forge's own mark, no relational selector, no URL list in the sheet.
+  assert.ok(css.startsWith("div[data-forge-update]::after{"), css);
+  assert.ok(!css.includes(":" + "has("));
+  assert.ok(!css.includes("library_600x900"));
   assert.ok(css.includes(FORGE_CRIMSON) && css.includes(FORGE_BLACK));
   assert.ok(css.includes("pointer-events:none"), "a dot must never eat a click");
   assert.ok(!/glow|blur|box-shadow/i.test(css), "no glow or haze");
@@ -204,6 +208,15 @@ test("tile dots: one rule, crimson on black, only for games with updates", () =>
     ),
     [1]
   );
+});
+
+test("tile dots: the app id comes from the capsule image's URL only", () => {
+  assert.equal(capsuleAppId("https://shared.steamstatic.com/store_item_assets/steam/apps/1245620/library_600x900.jpg"), 1245620);
+  assert.equal(capsuleAppId("/assets/489830/library_capsule.jpg?t=1"), 489830);
+  assert.equal(capsuleAppId("https://steamloopback.host/customimages/3000000001p.png?v=2"), 3000000001);
+  assert.equal(capsuleAppId("/assets/1245620/header.jpg"), undefined);
+  assert.equal(capsuleAppId(""), undefined);
+  assert.equal(capsuleAppId(null), undefined);
 });
 
 // ---- navigation ------------------------------------------------------------------------
