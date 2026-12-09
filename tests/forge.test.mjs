@@ -805,7 +805,8 @@ test("the ROM card: status wraps to two lines, the X prompt on its own line, as 
   assert.match(slot, /contain: size;/, "its content never decides the row's height");
   assert.match(slot, /overflow: hidden;/);
   assert.ok(!/height: calc\(100%/.test(css), "no percentage height (it grew the card past the row)");
-  assert.match(css, /\.romm-ext-card:has\(> \.\$\{CARD\}\) \{ display: flex; flex-direction: column; box-sizing: border-box; min-height: \$\{C\.slotMinHeightPx\}px; \}/);
+  // 1.22.7 (Core 3.4.25 AF1): the slot is found by The Collector's data-extension-id, never by a relational selector.
+  assert.match(css, /\.romm-ext-card\[data-extension-id="\$\{FORGE_CARD_ID\}"\] \{ display: flex; flex-direction: column; box-sizing: border-box; min-height: \$\{C\.slotMinHeightPx\}px; \}/);
   assert.match(css, /\.forge-card-status \{ white-space: normal;[^\n]*-webkit-line-clamp: \$\{C\.statusLines\};/);
   assert.match(css, /\.forge-card-prompt \{ display: flex; justify-content: flex-end; \}/);
   assert.equal(CARD_FACE.statusLines, 2);

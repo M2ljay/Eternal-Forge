@@ -58,6 +58,7 @@ import {
   alpha,
 } from "./palette";
 import { COMPACT_LINE_PX, currentFocusStyle, focusCss, primaryFocusCss } from "./coreFocus";
+import { FORGE_CARD_ID } from "./collectorBridge";
 
 export const MODS_ROOT = "forge-mods";
 export const PANE = "forge-pane";
@@ -190,7 +191,9 @@ const CARD_CSS = `
 }
 .${CARD} > * { text-align: left; }
 ${FOCUS(`.${CARD}`)} { ${FOCUS_ROW}; }
-.romm-ext-card:has(> .${CARD}) { display: flex; flex-direction: column; box-sizing: border-box; min-height: ${C.slotMinHeightPx}px; }
+/* 1.22.7 (Core 3.4.25 AF1: no relational has-selector in any injected stylesheet; they cost Steam's Library long tasks): the slot is
+   found by the extension id The Collector writes on it (data-extension-id), not by the card inside it. */
+.romm-ext-card[data-extension-id="${FORGE_CARD_ID}"] { display: flex; flex-direction: column; box-sizing: border-box; min-height: ${C.slotMinHeightPx}px; }
 /* 1.22.2 (Core 3.4.9 tour 24: a lighter square-cornered box inside The
    Collector's rounded slot, inset 4 px at the top, left and bottom and cut off at
    the right): The Collector paints every Decky button on its ROM page raised

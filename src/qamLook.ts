@@ -19,14 +19,30 @@
 //
 // Core's Quick Access stylesheet paints every DialogButton in a plugin's panel
 // with !important (Eternal Core coreUiStyles.ts qamRowCss, html-rooted), so
-// each rule here repeats the root class four times under `html` and is
-// !important; focus rules carry the focus pseudo-classes on top, so they win
-// over rest. Imports only coreFocus.ts and palette.ts, so node tests compile it.
+// every rule here is !important; focus rules carry the focus pseudo-classes on
+// top, so they win over rest. Imports only coreFocus.ts and palette.ts, so node
+// tests compile it.
+//
+// 1.22.7 (tour 3.4.24, 93-qam-decky-forge: still grey boxes with 1.22.6
+// installed): Core's selector is boosted with an id, `:not(#core-ui-boost)`
+// (coreUiStyles.ts classSelector), so it weighs (1, 5, 1) at rest and (1, 6, 1)
+// focused:
+//   html[data-core-ui] ._1gJzx0OgstpPqW34DFUKC6._1gJzx0OgstpPqW34DFUKC6:not(#core-ui-boost)
+//     .DialogButton:not([style*="background"])
+// (the selector resolved in core-ui-snapshot-20261208-042510.json, qamRowButton).
+// No number of repeated classes outranks an id, so 1.22.6's four root classes
+// (0, 10, 1) lost every declaration and Core's gunmetal box stayed. The scope
+// now carries two ids of its own (QAM_BOOST, matched by no element, as
+// Awesome Mix's and The Collector's boosts), so it weighs (2, ...) and wins.
+// The plate follows Steam's focus only, never :hover (a parked pointer in Big
+// Picture would otherwise plate whatever row sits under it).
 
 import { COMPACT_LINE_PX, DEFAULT_FOCUS, focusCss, primaryFocusCss } from "./coreFocus";
 import { FOCUS_BAR, GUNMETAL_CONTROL, STEEL, WHITE, alpha } from "./palette";
 
 export const QAM_ROOT_CLASS = "forge-qam";
+/** Two ids no element carries: the scope outranks Core's id-boosted Quick Access button rule. */
+export const QAM_BOOST = ":not(#forge-qam-boost-a):not(#forge-qam-boost-b)";
 export const QAM_LOOK = {
   /** The Option B hairline: white at 8 %, as the Mods tab's rows (forgeRules MODS_LOOK hairlineAlpha). */
   hairline: alpha(WHITE, 0.08),
@@ -39,14 +55,14 @@ export const QAM_LOOK = {
 const KEEP = ["nexus-mods-primary-btn", "nexus-dl-fill", "nexus-mods-busy-btn", "DialogDropDown"];
 
 export function qamLookCss(): string {
-  const scope = `html ${`.${QAM_ROOT_CLASS}`.repeat(4)}`;
+  const scope = `html .${QAM_ROOT_CLASS}${QAM_BOOST}`;
   const keep = KEEP.map((c) => `:not(.${c})`).join("");
   const button = `${scope} .DialogButton${keep}`;
   // :only-of-type, not :only-child: several rows put their <style> beside the button (DownloadsButton).
   const row = `${button}:only-of-type`;
   const compact = `${button}:not(:only-of-type)`;
   const primary = `${scope} .DialogButton.nexus-mods-primary-btn`;
-  const focus = ":is(.gpfocus,.gpfocuswithin,:focus-visible,:hover)";
+  const focus = ":is(.gpfocus,:focus-visible)";
   const L = QAM_LOOK;
   const flat = [
     "background-color: transparent",

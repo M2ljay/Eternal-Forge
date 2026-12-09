@@ -3,6 +3,23 @@
 Forge's earlier builds are described commit by commit (`1.21.40-anygame.N`).
 From here on each GitHub release of M2ljay/Eternal-Forge has a section.
 
+## 1.22.7
+
+Quick Access in Core's look, for real this time (Core 3.4.25, tour 3.4.24
+capture 93):
+
+- 1.22.6's rows never reached the screen: Core's Quick Access stylesheet
+  outranked them, so the panel still showed a stack of grey boxes. The rows
+  now sit straight on the starfield with a thin line under each; a selected
+  row shows Core's grey plate with the crimson bar on its left, and **Open Mod
+  Browser** is dark gunmetal until selected, then crimson with a short white
+  line.
+- A row no longer lights up because the hidden mouse pointer rests on it;
+  only the controller's selection does.
+- The Mods card's slot on The Collector's ROM pages is found without the
+  `:has()` selector, which Core keeps out of every stylesheet because it made
+  Steam's Library stutter.
+
 ## 1.22.6
 
 Quick Access in Core's look (Core 3.4.24):

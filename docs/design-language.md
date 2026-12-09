@@ -13,7 +13,11 @@ edge); a button beside others is transparent with the 28px short line when
 focused; the primary (*Open Mod Browser*) is gunmetal `#23282E` at rest and
 flat crimson with the white short line focused. Dropdowns, the Downloads
 progress fill and a running install's sweep keep their own look. Its status
-notes take the palette below.
+notes take the palette below. Core's own Quick Access rule carries an id
+boost (`:not(#core-ui-boost)`), so the panel's scope carries two ids of its
+own (`QAM_BOOST`, since 1.22.7): repeated classes never outrank an id, which is
+why 1.22.6's rows still showed Core's grey boxes on the TV. The plate follows
+Steam's focus only, never the mouse pointer.
 
 Written down because "looks about right" kept producing rows of buttons
 at four different widths. Every size here should be derivable from a
