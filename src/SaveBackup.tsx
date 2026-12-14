@@ -2,7 +2,8 @@
 // crash guard's restore and Undo, the game page's "Restore saves..." list,
 // and the Settings rows. The backups before installs and switches happen in
 // the backend (main.py, _wrap_save_backups); this side only shows them.
-import { ConfirmModal, DialogButton, Focusable, ModalRoot, SliderField, ToggleField, showModal } from "@decky/ui";
+import { ConfirmModal, DialogButton, Focusable, ModalRoot, SliderField, showModal } from "@decky/ui";
+import { KitToggleRow } from "./KitParts";
 import { addEventListener, removeEventListener, toaster } from "@decky/api";
 import { useEffect, useState } from "react";
 
@@ -172,7 +173,7 @@ export function SaveBackupSettings() {
   };
   return (
     <>
-      <ToggleField
+      <KitToggleRow
         label="Back up saves before mod changes"
         description="Ludusavi backs up a game's saves before Forge installs or switches on mods, and before a crash restore or Undo. Backups go to Ludusavi's own folder. A failed backup never stops the mod change."
         checked={status.enabled}

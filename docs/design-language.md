@@ -104,7 +104,7 @@ test checks they still match.
 | `STEEL` | `#C9D1D9` | secondary text, icons, outlines, links; also "neutral / info" |
 | `STEEL_MUTED` | `#9AA4AE` | hint text |
 | `WHITE` / `TEXT` | `#FFFFFF` / `#E6EAEE` | primary text |
-| `CRIMSON` | `#D7263D` | the one accent: selected, active, progress, the primary action, AND errors, conflicts, the anti-cheat lock |
+| `CRIMSON` | `#E0314A` | Core's crimson since Mark IV (was `#D7263D`; Forge 1.22.8), the same as Core's plugin kit: the one accent: selected, active, progress, the primary action, AND errors, conflicts, the anti-cheat lock |
 | `CRIMSON_TEXT` | `#EA5A68` | crimson as words (see Contrast) |
 | `GREEN` | `#6FA37F` | installed, enabled, up to date, endorsed, saved |
 | `AMBER` | `#C98B4A` | update available, pending, needs installing, partial, "worth knowing" |
@@ -207,6 +207,24 @@ can be long (a failure, a reason something is not offered) is wrapped to at
 most three lines and shortened to one plain sentence (`plainError`): the full
 text, with its paths and codec names, is behind a **Details** button. Forge's own full-screen pages keep the
 amber rule above.
+
+### Settings page on Core's kit (1.22.8)
+
+Forge's Settings tab sits on Core's design brief (Option B): no boxes around
+the groups, each group a small uppercase heading and a one-line hint, its
+rows straight on the starfield. The switches, the one button row (*Remove
+Modded collection*), the headings and the cautions are drawn with Core's
+plugin kit when Core publishes it (`window.__eternalKit`, version 1; Core's
+docs/eternal/PLUGIN-KIT.md): the kit's Toggle (Core's crimson switch, never
+Steam's blue), Row, Section and Hint, with the kit's stylesheet put on the
+page once (`KitStyle`). `src/kitAccess.ts` reads the kit (version 1 only,
+each member behind `has`, nothing throws; tested by `pnpm run test:kit`) and
+`src/KitParts.tsx` draws the rows. Without the kit (Forge without Core, an
+older Core) the same parts fall back to Steam's ToggleField and ButtonItem,
+which Core's Quick Access styles restyle, and a heading and hint of Forge's
+own in the same sizes. Cautions are a status line in crimson words, not an
+amber strip. A toast from the page goes through Core's toaster when the kit
+offers one (`kitToast`), else Decky's.
 
 ## Gamepad first
 

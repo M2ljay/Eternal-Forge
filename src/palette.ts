@@ -26,10 +26,11 @@ export const TEXT = "#E6EAEE";
 
 // ---- Accent -----------------------------------------------------------------
 /** The one accent: selected/focused, active toggles and progress, AND
- * errors, conflicts and the anti-cheat lock. White on it is 4.9:1. */
-export const CRIMSON = "#D7263D";
+ * errors, conflicts and the anti-cheat lock. Core's crimson since Mark IV
+ * (was #D7263D), the same as Core's plugin kit (window.__eternalKit). */
+export const CRIMSON = "#E0314A";
 /** Crimson pressed / held. */
-export const CRIMSON_PRESSED = "#B01E31";
+export const CRIMSON_PRESSED = "#B8283C";
 /** Crimson as TEXT. Plain CRIMSON is 4.2:1 on black and 3.4:1 on
  * gunmetal, under the 4.5:1 the palette requires, so error and warning
  * words use this lighter step (5.0:1 on gunmetal). Fills, bars and
@@ -57,7 +58,7 @@ export const AMBER = "#C98B4A";
 export const NEUTRAL = STEEL;
 
 // ---- Helpers ----------------------------------------------------------------
-/** `alpha(CRIMSON, 0.14)` -> "rgba(215, 38, 61, 0.14)". For tinted
+/** `alpha(CRIMSON, 0.14)` -> "rgba(224, 49, 74, 0.14)". For tinted
  * backgrounds and borders; text should use the solid tokens above. */
 export function alpha(hex: string, a: number): string {
   const h = hex.replace("#", "");

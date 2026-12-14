@@ -3,12 +3,10 @@
 // words next to the control that carries it. Values clamp server-side
 // too, so nothing here can wedge the backend.
 import {
-  ButtonItem,
   DropdownItem,
   Focusable,
   ScrollPanelGroup,
   SliderField,
-  ToggleField,
 } from "@decky/ui";
 import { toaster } from "@decky/api";
 import { useEffect, useState } from "react";
@@ -22,7 +20,9 @@ import { SaveBackupSettings } from "./SaveBackup";
 import { ForgeSetting, getForgeSetting, setForgeSetting, subscribeForgeSettings } from "./forgeSettings";
 import { OwnedCollection, collectionNote } from "./moddedCollection";
 import { moddedCollectionRecord, removeModdedCollection } from "./moddedSync";
-import { alpha, AMBER, CRIMSON, GREEN, WHITE } from "./palette";
+import { GREEN } from "./palette";
+import { KitButtonRow, KitHint, KitSection, KitStyle, KitToggleRow } from "./KitParts";
+import { kitToast } from "./kitAccess";
 
 /** One of Forge's frontend switches, kept in step with its stored value
  * (the Remove button below turns one off from elsewhere). */
@@ -30,7 +30,7 @@ function ForgeToggle({ name, label, description }: { name: ForgeSetting; label: 
   const [on, setOn] = useState(() => getForgeSetting(name));
   useEffect(() => subscribeForgeSettings(() => setOn(getForgeSetting(name))), [name]);
   return (
-    <ToggleField
+    <KitToggleRow
       label={label}
       description={description}
       checked={on}
@@ -51,7 +51,7 @@ function GameHackingToggle() {
   }, []);
   if (!st?.available) return null;
   return (
-    <ToggleField
+    <KitToggleRow
       label="GameHacking.org cheats"
       description={
         "Cheats from GameHacking.org: PS2 .pnach cheats fetched for one game when you ask, for personal use. " +
@@ -76,33 +76,30 @@ function ModdedCollectionControls() {
   useEffect(() => subscribeForgeSettings(load), []);
   if (record === undefined) return null;
   return (
-    <ButtonItem
-      layout="below"
+    <KitButtonRow
+      label={busy ? "Removing…" : "Remove Modded collection"}
       disabled={busy || !record}
       description={
         `${collectionNote(record)} The button deletes only that collection (the games stay in your ` +
         "library) and turns the switch above off, or it would come back with the next mod change."
       }
-      onClick={async () => {
+      onActivate={async () => {
         setBusy(true);
         try {
           const r = await removeModdedCollection();
-          toaster.toast({
-            title: r.ok ? (r.removed ? "Modded collection removed" : "Nothing to remove") : "Collection not removed",
-            body: r.ok
-              ? r.removed
-                ? "Only Forge's own collection was deleted."
-                : "Forge's collection was already gone."
-              : r.error ?? "",
-          });
+          const title = r.ok ? (r.removed ? "Modded collection removed" : "Nothing to remove") : "Collection not removed";
+          const body = r.ok
+            ? r.removed
+              ? "Only Forge's own collection was deleted."
+              : "Forge's collection was already gone."
+            : r.error ?? "";
+          if (!body || !kitToast(body, title)) toaster.toast({ title, body });
         } finally {
           setBusy(false);
           load();
         }
       }}
-    >
-      {busy ? "Removing…" : "Remove Modded collection"}
-    </ButtonItem>
+    />
   );
 }
 
@@ -142,70 +139,19 @@ const LANGUAGE_OPTIONS: { value: string; label: string }[] = [
   ].map((l) => ({ value: l, label: `${l} (translations only)` })),
 ];
 
-/** Section header: brand accent bar + title + one-line purpose. */
-function Section({
-  title,
-  blurb,
-  children,
-}: {
-  title: string;
-  blurb: string;
-  children: React.ReactNode;
-}) {
+/** A settings group on Core's design brief: a small heading and its one-line purpose, the rows straight on the
+ * starfield under it (Option B, no box around them). Core's kit draws it when present (KitParts.tsx). */
+function Section({ title, blurb, children }: { title: string; blurb: string; children: React.ReactNode }) {
   return (
-    <div style={{ marginBottom: "26px" }}>
-      <div
-        style={{
-          display: "flex",
-          alignItems: "baseline",
-          gap: "10px",
-          marginBottom: "2px",
-        }}
-      >
-        <div
-          style={{
-            width: "4px",
-            height: "18px",
-            background: CRIMSON,
-            borderRadius: "2px",
-            alignSelf: "center",
-          }}
-        />
-        <h3 style={{ margin: 0 }}>{title}</h3>
-        <span style={{ fontSize: "12px", opacity: 0.6 }}>{blurb}</span>
-      </div>
-      <div
-        style={{
-          background: alpha(WHITE, 0.04),
-          border: `1px solid ${alpha(WHITE, 0.07)}`,
-          borderRadius: "10px",
-          padding: "6px 16px",
-        }}
-      >
-        {children}
-      </div>
-    </div>
+    <KitSection title={title} blurb={blurb}>
+      {children}
+    </KitSection>
   );
 }
 
-/** Amber caution strip for settings whose upper range has real risks. */
-function Caution({ children }: { children: React.ReactNode }) {
-  return (
-    <div
-      style={{
-        padding: "7px 10px",
-        margin: "2px 0 10px",
-        background: alpha(AMBER, 0.10),
-        borderLeft: `3px solid ${AMBER}`,
-        borderRadius: "4px",
-        fontSize: "12px",
-        lineHeight: "1.45",
-        opacity: 0.9,
-      }}
-    >
-      {children}
-    </div>
-  );
+/** A caution for settings whose upper range has real risks: a status line in Core's crimson words. */
+function Caution({ children }: { children: string }) {
+  return <KitHint tone="attention">{children}</KitHint>;
 }
 
 export function SettingsPage() {
@@ -238,6 +184,7 @@ export function SettingsPage() {
         onButtonDown={handleTabButtons("settings")}
         style={PAGE_SCROLLER}
       >
+        <KitStyle />
         <TabBar currentId="settings" />
         <div
           style={{
@@ -284,8 +231,7 @@ export function SettingsPage() {
               />
               {prefs.parallel_downloads > 6 && (
                 <Caution>
-                  ⚠ High parallelism can trip API rate limits on big
-                  collections - if you see slowdowns, 4-6 is the sweet spot.
+                  {"High parallelism can trip API rate limits on big collections. If you see slowdowns, 4 to 6 is the sweet spot."}
                 </Caution>
               )}
               <SliderField
@@ -300,9 +246,7 @@ export function SettingsPage() {
               />
               {prefs.prefetch_window > 10 && (
                 <Caution>
-                  ⚠ A large buffer can briefly hold several GB of archives -
-                  fine on a roomy SSD, risky when the drive is nearly full.
-                  The free-space floor below is your safety net.
+                  {"A large buffer can briefly hold several GB of archives: fine on a roomy SSD, risky when the drive is nearly full. The free-space floor below is your safety net."}
                 </Caution>
               )}
               <SliderField
@@ -318,8 +262,7 @@ export function SettingsPage() {
               />
               {prefs.extract_ahead === 0 && (
                 <Caution>
-                  Unpacking ahead is off - installs run strictly one at a
-                  time. Turn it back up if collections feel slow.
+                  {"Unpacking ahead is off: installs run strictly one at a time. Turn it back up if collections feel slow."}
                 </Caution>
               )}
             </Section>

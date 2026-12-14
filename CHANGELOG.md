@@ -3,6 +3,25 @@
 Forge's earlier builds are described commit by commit (`1.21.40-anygame.N`).
 From here on each GitHub release of M2ljay/Eternal-Forge has a section.
 
+## 1.22.8
+
+Settings on Core's design (Core 3.5.5, Mark V):
+
+- The Settings tab follows Core's look: no boxes around the groups, each
+  group a small heading with a one-line hint, the rows straight on the
+  starfield. With Core 3.5.1 or newer the switches, the Remove Modded
+  collection row, the headings and the cautions are drawn with Core's own
+  plugin kit, so they look and move exactly like Core's settings (Core's
+  crimson switch, never Steam's blue). Without Core, Forge keeps its own
+  controls.
+- Cautions (high parallel downloads, a large download-ahead buffer, unpacking
+  ahead off) are a short line in Core's crimson words instead of an amber
+  box.
+- Forge's crimson is Core's crimson (`#E0314A`) everywhere, including the
+  update dots on game tiles.
+- The Remove Modded collection message shows as a Core notification when
+  Core is installed.
+
 ## 1.22.7
 
 Quick Access in Core's look, for real this time (Core 3.4.25, tour 3.4.24

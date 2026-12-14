@@ -496,7 +496,7 @@ among Steam's cards:
   set up. X (or A) opens Steam's Mods tab; when Steam cannot be told to
   switch tabs, the tab's content opens in a modal (a live copy, so switches
   show their new state); for a game that is not set up it runs **Set up**
-  (`cardPress`). Focus is a square crimson `#D7263D` edge around the card on
+  (`cardPress`). Focus is a square crimson `#E0314A` edge around the card on
   the raised `#2A2F36` surface, no glow.
 
 The **Locked** (anti-cheat) and **Set up** states are this card too, on

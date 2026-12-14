@@ -726,7 +726,7 @@ test("the card is Core's card style, the same face on Steam and ROM pages", () =
   assert.equal(CARD_FACE.maxWidthPx, 440);
   assert.equal(FORGE_GUNMETAL, "#1A1D21");
   assert.equal(FORGE_STEEL, "#C9D1D9");
-  assert.equal(FORGE_CRIMSON, "#D7263D");
+  assert.equal(FORGE_CRIMSON, "#E0314A");
 });
 
 test("the card counts active mods and updates, with one status line", () => {

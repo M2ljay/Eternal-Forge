@@ -13,6 +13,7 @@ import {
   showModal,
 } from "@decky/ui";
 import { toaster } from "@decky/api";
+import { KitToggleRow } from "./KitParts";
 import { useEffect, useState } from "react";
 
 import {
@@ -348,7 +349,7 @@ function CoverageModal({
 export function ExperimentalToggle() {
   const [enabled, setEnabled] = useState(isExperimentalEnabled());
   return (
-    <ToggleField
+    <KitToggleRow
       label="Experimental: any game"
       description="Offer generic mod support for games the plugin has no rules for. Mods go into a folder guessed from the game's files."
       checked={enabled}

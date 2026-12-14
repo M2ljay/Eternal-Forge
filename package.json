@@ -1,6 +1,6 @@
 {
   "name": "eternal-forge",
-  "version": "1.22.7",
+  "version": "1.22.8",
   "pluginFolder": "eternal-forge",
   "description": "Browse, install and manage Nexus Mods for the game you are playing, from Gaming Mode on a controller. Unofficial Decky Loader plugin.",
   "type": "module",
@@ -19,7 +19,7 @@
     "test:link": "tsc src/collectionLink.ts --outDir .test-build --module es2020 --target es2020 --skipLibCheck --declaration false && node --test tests/collectionLink.test.mjs",
     "test:launch": "tsc src/launchOptions.ts --outDir .test-build --module es2020 --target es2020 --skipLibCheck --declaration false && node --test tests/launchOptions.test.mjs",
     "test:merge": "tsc src/mergeSupport.ts --outDir .test-build --module es2020 --target es2020 --skipLibCheck --declaration false && node --test tests/mergeSupport.test.mjs",
-    "check": "pnpm run typecheck && pnpm run lint:py && pnpm run test && pnpm run test:nav && pnpm run test:proton && pnpm run test:panel && pnpm run test:games && pnpm run test:compat && pnpm run test:loadorder && pnpm run test:link && pnpm run test:merge && pnpm run test:pluginupdate && pnpm run test:forge && pnpm run test:modded && pnpm run test:anchor && pnpm run test:experimental && pnpm run test:launch && pnpm run test:collector && pnpm run test:qam && pnpm run test:dots",
+    "check": "pnpm run typecheck && pnpm run lint:py && pnpm run test && pnpm run test:nav && pnpm run test:proton && pnpm run test:panel && pnpm run test:games && pnpm run test:compat && pnpm run test:loadorder && pnpm run test:link && pnpm run test:merge && pnpm run test:pluginupdate && pnpm run test:forge && pnpm run test:modded && pnpm run test:anchor && pnpm run test:experimental && pnpm run test:launch && pnpm run test:collector && pnpm run test:qam && pnpm run test:dots && pnpm run test:kit",
     "lint:py": "python -m pyflakes main.py tests",
     "test:pluginupdate": "tsc src/pluginUpdate.ts --outDir .test-build --module es2020 --target es2020 --skipLibCheck --declaration false && node --test tests/pluginUpdate.test.mjs",
     "test:experimental": "tsc src/games.ts --outDir .test-build --module es2020 --moduleResolution node --target es2020 --skipLibCheck --declaration false && node --test tests/experimental.test.mjs",
@@ -28,7 +28,8 @@
     "test:modded": "tsc src/moddedCollection.ts --outDir .test-build --module es2020 --target es2020 --skipLibCheck --declaration false && node --test tests/moddedCollection.test.mjs",
     "test:collector": "tsc src/collectorBridge.ts --outDir .test-build --module es2020 --target es2020 --skipLibCheck --declaration false && node --test tests/collectorBridge.test.mjs",
     "test:dots": "tsc src/tileDots.ts src/forgeRules.ts --outDir .test-build --module es2020 --target es2020 --skipLibCheck --declaration false && sed -i -E 's#from \"\\./forgeRules\"#from \"./forgeRules.js\"#' .test-build/tileDots.js && node --test tests/tileDots.test.mjs",
-    "test:qam": "tsc src/qamLook.ts --outDir .test-build --module es2020 --target es2020 --skipLibCheck --declaration false && sed -i -E 's#from \"\\./(coreFocus|palette)\"#from \"./\\1.js\"#' .test-build/qamLook.js .test-build/coreFocus.js && node --test tests/qamLook.test.mjs"
+    "test:qam": "tsc src/qamLook.ts --outDir .test-build --module es2020 --target es2020 --skipLibCheck --declaration false && sed -i -E 's#from \"\\./(coreFocus|palette)\"#from \"./\\1.js\"#' .test-build/qamLook.js .test-build/coreFocus.js && node --test tests/qamLook.test.mjs",
+    "test:kit": "tsc src/kitAccess.ts --outDir .test-build --module es2020 --target es2020 --skipLibCheck --declaration false && node --test tests/kitAccess.test.mjs"
   },
   "keywords": [
     "decky",
